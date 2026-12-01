@@ -1,9 +1,12 @@
 package eracun
 
 import (
+	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/i18n"
+	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/pkg/here"
+	"github.com/invopop/gobl/tax"
 )
 
 // Extension keys
@@ -83,8 +86,12 @@ var extensions = []*cbc.Definition{
 	{
 		Key: ExtKeyProcess,
 		Name: i18n.String{
-			i18n.EN: "Business Process",
-			i18n.HR: "Oznaka procesa",
+			i18n.EN: "eRačun: Business Process",
+			i18n.HR: "eRačun: Oznaka procesa",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{bill.ShortSchemaTax},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
@@ -99,8 +106,14 @@ var extensions = []*cbc.Definition{
 	{
 		Key: ExtKeyTaxCategory,
 		Name: i18n.String{
-			i18n.EN: "HR Tax Category",
-			i18n.HR: "HR oznaka kategorije PDV-a",
+			i18n.EN: "eRačun: HR Tax Category",
+			i18n.HR: "eRačun: HR oznaka kategorije PDV-a",
+		},
+		// A VAT combo has it, and so do the line or charge without taxes
+		// that carries an amount left out of the VAT base.
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{tax.ShortSchemaCombo, bill.ShortSchemaLine, bill.ShortSchemaCharge},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
@@ -130,8 +143,13 @@ var extensions = []*cbc.Definition{
 	}, {
 		Key: ExtKeyVATStatus,
 		Name: i18n.String{
-			i18n.EN: "VAT Status",
-			i18n.HR: "Status u sustavu PDV-a",
+			i18n.EN: "eRačun: VAT Status",
+			i18n.HR: "eRačun: Status u sustavu PDV-a",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{org.ShortSchemaParty},
+			Paths:   []string{"$.supplier"},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
@@ -148,8 +166,12 @@ var extensions = []*cbc.Definition{
 	}, {
 		Key: ExtKeyRejectionReason,
 		Name: i18n.String{
-			i18n.EN: "Rejection Reason",
-			i18n.HR: "Vrsta razloga odbijanja",
+			i18n.EN: "eRačun: Rejection Reason",
+			i18n.HR: "eRačun: Vrsta razloga odbijanja",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{bill.ShortSchemaReason},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
