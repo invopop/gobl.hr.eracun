@@ -111,8 +111,10 @@ func newAddon() *tax.AddonDef {
 				charged on each line beside its VAT at up to 3%. The UBL export writes
 				it as the HR CIUS carries it: an exempt document level charge per
 				rate, on the amounts of the lines that carry it. So PP on a document
-				level discount or charge is refused, as is PP from a supplier outside
-				the VAT system for now. A received eRačun keeps PP as that charge.
+				level discount or charge is refused. A supplier not registered for
+				VAT charges PP on its exempt lines like any other supplier: its
+				exempt sales and the PP charge share the one exempt entry of the VAT
+				breakdown. A received eRačun keeps PP as that charge.
 
 				Statuses are application responses the buyer sends the supplier,
 				each with one line about one invoice. A rejection needs a
