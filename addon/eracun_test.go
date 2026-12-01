@@ -753,6 +753,26 @@ func TestStatusOtherResponses(t *testing.T) {
 	})
 }
 
+// TestStatusRejectionReasonKey checks that a rejection reason has the key
+// other, the only one the HR application response can carry next to its N,
+// U or O code.
+func TestStatusRejectionReasonKey(t *testing.T) {
+	t.Run("set when empty", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Reasons[0].Key = cbc.KeyEmpty
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, bill.ReasonKeyOther, st.Lines[0].Reasons[0].Key)
+		require.NoError(t, rules.Validate(st))
+	})
+	t.Run("another key refused", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Reasons[0].Key = bill.ReasonKeyPrices
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, bill.ReasonKeyPrices, st.Lines[0].Reasons[0].Key)
+		assertFault(t, st, "GOBL-HR-ERACUN-BILL-REASON-02")
+	})
+}
+
 // nowInCroatia gives the current date and time in Croatia, as the issue time
 // normalizer sees it.
 func nowInCroatia() cal.DateTime {

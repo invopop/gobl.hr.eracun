@@ -154,7 +154,9 @@ var extensions = []*cbc.Definition{
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
 				Kind of reason for rejecting an invoice (AR-BT-12), reported to the
-				Tax Administration with the same code.
+				Tax Administration with the same code. The HR application response
+				carries only this code for the reason, so the reason's key is
+				"other", set when the key is left empty.
 			`),
 		},
 		Values: []*cbc.Definition{

@@ -16,6 +16,14 @@ func normalizeStatus(st *bill.Status) {
 	normalizePartyEndpoint(st.Customer)
 }
 
+// normalizeReason gives a rejection reason without a key the key other, the
+// only one the HR application response can carry next to its code.
+func normalizeReason(r *bill.Reason) {
+	if r.Key == cbc.KeyEmpty && r.Ext.Has(ExtKeyRejectionReason) {
+		r.Key = bill.ReasonKeyOther
+	}
+}
+
 // otherResponseKeys are the status line keys of the Peppol invoice response
 // codes besides the rejection, which the HR application response allows only
 // by agreement between the supplier and the buyer (AR-BT-10).
@@ -175,7 +183,9 @@ func RejectionReasons(reasons []*bill.Reason) []*bill.Reason {
 	return out
 }
 
-// reasonRules validate the rejection reason codes.
+// reasonRules validate the rejection reasons: their code, and the key other,
+// as the HR application response carries nothing else for the reason, so
+// another key would be lost on the way.
 func reasonRules() *rules.Set {
 	return rules.For(new(bill.Reason),
 		rules.Field("ext",
@@ -183,5 +193,17 @@ func reasonRules() *rules.Set {
 				tax.ExtensionHasValidCode(ExtKeyRejectionReason),
 			),
 		),
+		rules.When(is.Func("rejection reason", isRejectionReason),
+			rules.Field("key",
+				rules.Assert("02", "reason key must be other when the reason has a hr-eracun-rejection-reason: the HR rejection carries only the N, U or O code (AR-BT-12)",
+					is.In(bill.ReasonKeyOther),
+				),
+			),
+		),
 	)
+}
+
+func isRejectionReason(val any) bool {
+	r, ok := val.(*bill.Reason)
+	return ok && r != nil && r.Ext.Has(ExtKeyRejectionReason)
 }

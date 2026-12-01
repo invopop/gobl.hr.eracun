@@ -73,7 +73,7 @@ from gobl.ubl, or `convert.Import`/`convert.Export`.
 | `hr-eracun-process` | Business process (BT-23), written to the UBL `ProfileID`: `P1` to `P12`, or `P99:` followed by a label agreed with the buyer. |
 | `hr-eracun-tax-category` | HR tax category (HR-TB-2). On a VAT combo, one of `PDV25`, `PDV13`, `PDV5`, `Z`, `K`, `G`, `AE`, `E` or `O`, set from the tax key and rate. On a line or charge without taxes, the category of an amount left out of the VAT base: `POVNAK`, `PPMV`, `N` or, on a received eRačun, `PP` (see [Amounts left out of the VAT base](#amounts-left-out-of-the-vat-base)). |
 | `hr-eracun-vat-status` | Whether the supplier is registered for VAT: `registered` or `not-registered`. Required on the supplier of every invoice (see [Supplier](#supplier)). |
-| `hr-eracun-rejection-reason` | Kind of reason for rejecting an invoice (AR-BT-12): `N`, `U` or `O`, the same code the buyer reports to the Tax Administration. |
+| `hr-eracun-rejection-reason` | Kind of reason for rejecting an invoice (AR-BT-12): `N`, `U` or `O`, the same code the buyer reports to the Tax Administration. The application response carries only this code for the reason, so the reason's key is `other`, set when left empty; another key is refused. |
 
 The `hr` regime's invoice tag `cash-basis` marks VAT accounted for when the
 invoice is paid. The regime adds the legal VAT note, and the UBL export writes
