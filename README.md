@@ -79,6 +79,17 @@ The `hr` regime's invoice tag `cash-basis` marks VAT accounted for when the
 invoice is paid. The regime adds the legal VAT note, and the UBL export writes
 `HRObracunPDVPoNaplati`.
 
+## Stamps
+
+Stamps record what the Croatian fiscalization system (CIS) answered once it
+accepted an invoice's record. CIS gives no fiscalization code for an eRačun,
+only these two values:
+
+| Key | Description |
+| --- | --- |
+| `eracun-cis-id` | The identifier (`idZahtjeva`) CIS gave the request that fiscalized the invoice. |
+| `eracun-cis-date` | When CIS answered that request, in RFC 3339 with the offset. |
+
 ## Amounts left out of the VAT base
 
 Some amounts on an invoice are not the price of a supply and carry no VAT:
@@ -381,7 +392,7 @@ Tax Administration's schematron, which the tests run (see below).
 | Module | Waits for | Replaced by | Pin |
 | --- | --- | --- | --- |
 | `github.com/invopop/gobl` | a release with the `hr` regime ([invopop/gobl#724](https://github.com/invopop/gobl/pull/724), merged to `main`, not yet released) | `main` commit `b0bc8848`, the merge of #724 | the gobl release that includes it |
-| `github.com/invopop/gobl.ubl` | the `ExtensionContent` fix that keeps extension content as its source bytes and decodes it on demand ([invopop/gobl.ubl#183](https://github.com/invopop/gobl.ubl/pull/183), branch `extension-content-any`), then the generic fields the HR format uses (`SellerContact`, tax category `Name`), restacked on that fix ([invopop/gobl.ubl#179](https://github.com/invopop/gobl.ubl/pull/179), branch `eu3-18-hr-fields`) | branch commit `fc466d6`, the head of #179 (with #183 merged in) | the gobl.ubl release that includes both |
+| `github.com/invopop/gobl.ubl` | the `ExtensionContent` fix that keeps extension content as its source bytes and decodes it on demand ([invopop/gobl.ubl#183](https://github.com/invopop/gobl.ubl/pull/183), branch `extension-content-any`), then the generic fields the HR format uses (`SellerContact`, tax category `Name`), restacked on that fix ([invopop/gobl.ubl#179](https://github.com/invopop/gobl.ubl/pull/179), branch `eu3-18-hr-fields`) | branch commit `345e9b9`, the head of #179 (with #183 merged in) | the gobl.ubl release that includes both |
 
 To follow a newer commit of either branch, run for example
 `go mod edit -replace=github.com/invopop/gobl=github.com/invopop/gobl@<commit>`
