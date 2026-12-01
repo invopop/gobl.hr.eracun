@@ -79,6 +79,17 @@ The `hr` regime's invoice tag `cash-basis` marks VAT accounted for when the
 invoice is paid. The regime adds the legal VAT note, and the UBL export writes
 `HRObracunPDVPoNaplati`.
 
+## Stamps
+
+Stamps record what the Croatian fiscalization system (CIS) answered once it
+accepted an invoice's record. CIS gives no fiscalization code for an eRačun,
+only these two values:
+
+| Key | Description |
+| --- | --- |
+| `eracun-cis-id` | The identifier (`idZahtjeva`) CIS gave the request that fiscalized the invoice. |
+| `eracun-cis-date` | When CIS answered that request, in RFC 3339 with the offset. |
+
 ## Amounts left out of the VAT base
 
 Some amounts on an invoice are not the price of a supply and carry no VAT:
