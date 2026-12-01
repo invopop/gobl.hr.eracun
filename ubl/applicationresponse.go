@@ -56,30 +56,6 @@ var statusActionCodes = map[cbc.Key]string{
 	bill.ActionKeyOther:         statusCodeOther,
 }
 
-// responseCodes maps the status line keys to the Peppol invoice response codes
-// (UNCL4343 subset, T111) that the HR specification uses (AR-BT-10).
-var responseCodes = map[cbc.Key]string{
-	bill.StatusLineAcknowledged: "AB",
-	bill.StatusLineProcessing:   "IP",
-	bill.StatusLineQuerying:     "UQ",
-	bill.StatusLineRejected:     "RE",
-	bill.StatusLineAccepted:     "AP",
-	bill.StatusLinePaid:         "PD",
-}
-
-// responseKeys reverses responseCodes for import. A conditional acceptance
-// (CA) is read as accepted, as gobl.ubl reads it for Peppol, but its
-// conditions are not read.
-var responseKeys = map[string]cbc.Key{
-	"AB": bill.StatusLineAcknowledged,
-	"IP": bill.StatusLineProcessing,
-	"UQ": bill.StatusLineQuerying,
-	"RE": bill.StatusLineRejected,
-	"AP": bill.StatusLineAccepted,
-	"PD": bill.StatusLinePaid,
-	"CA": bill.StatusLineAccepted,
-}
-
 // SpecificationApplicationResponse is the application response a buyer sends
 // about an invoice: a rejection, or by agreement with the supplier another
 // code of the Peppol invoice response. No validation artefact covers it beyond
@@ -95,7 +71,9 @@ var SpecificationApplicationResponse = goblubl.Specification{
 }
 
 // exportApplicationResponse applies the HR data model to an exported
-// application response.
+// application response. The response code is the one the line keeps in
+// hr-eracun-response-code, which the addon sets from the key when missing;
+// a line signed before the extension existed is sent with its key's code.
 func exportApplicationResponse(_ *goblubl.Format, env *gobl.Envelope, doc goblubl.Document) error {
 	st, ok := env.Extract().(*bill.Status)
 	out, ok2 := doc.(*goblubl.ApplicationResponse)
@@ -109,9 +87,9 @@ func exportApplicationResponse(_ *goblubl.Format, env *gobl.Envelope, doc goblub
 			continue
 		}
 		line := st.Lines[i]
-		if code, ok := responseCodes[line.Key]; ok {
+		if code := eracun.ResponseCode(line); code != cbc.CodeEmpty {
 			listID := responseCodeListID
-			dr.Response.ResponseCode = &goblubl.IDType{ListID: &listID, Value: code}
+			dr.Response.ResponseCode = &goblubl.IDType{ListID: &listID, Value: code.String()}
 		}
 		if line.Key == bill.StatusLineRejected {
 			for _, r := range eracun.RejectionReasons(line.Reasons) {
@@ -154,10 +132,12 @@ func trimResponseParty(p *goblubl.Party) {
 }
 
 // importApplicationResponse reads the HR codes of an imported application
-// response. Response codes, status lists, status codes and status text
-// outside the HR model are refused; every status is read, so the addon rules
-// refuse more than one. The list of the response code is not checked, as the
-// HR model defines none for AR-BT-10.
+// response. The response code is kept in hr-eracun-response-code next to the
+// key it means, so a conditional acceptance (CA) stays CA. Response codes,
+// status lists, status codes and status text outside the HR model are
+// refused; every status is read, so the addon rules refuse more than one. The
+// list of the response code is not checked, as the HR model defines none for
+// AR-BT-10.
 func importApplicationResponse(_ *goblubl.Format, doc goblubl.Document, env *gobl.Envelope) error {
 	in, ok := doc.(*goblubl.ApplicationResponse)
 	st, ok2 := env.Extract().(*bill.Status)
@@ -170,11 +150,13 @@ func importApplicationResponse(_ *goblubl.Format, doc goblubl.Document, env *gob
 		}
 		line := st.Lines[i]
 		if rc := dr.Response.ResponseCode; rc != nil {
-			key, ok := responseKeys[rc.Value]
-			if !ok {
+			code := cbc.Code(rc.Value)
+			key := eracun.StatusLineKeyFor(code)
+			if key == cbc.KeyEmpty {
 				return gobl.ErrValidation.WithReason("application response code %q is not one of AB, IP, UQ, CA, RE, AP or PD (AR-BT-10)", rc.Value)
 			}
 			line.Key = key
+			line.Ext = line.Ext.Set(eracun.ExtKeyResponseCode, code)
 		}
 		for _, s := range dr.Response.Status {
 			if s == nil {
