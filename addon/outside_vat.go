@@ -3,14 +3,13 @@ package eracun
 import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cbc"
-	"github.com/invopop/gobl/regimes/hr"
 )
 
 // An amount left out of the VAT base is money the supplier collects with the
 // invoice that is not the price of a supply: the return fee on packaging
-// (POVNAK), the special tax on motor vehicles (PPMV), or any other fee that
-// is not taxed (N), such as a tourist tax. The HR CIUS calls them
-// pass-through items (Art. 33(3) of the VAT Act).
+// (POVNAK), the consumption tax on drinks (PP), the special tax on motor
+// vehicles (PPMV), or any other fee that is not taxed (N), such as a tourist
+// tax. The HR CIUS calls them pass-through items (Art. 33(3) of the VAT Act).
 //
 // In GOBL such an amount has no VAT combo: it is a line of its own, when it
 // has a quantity and a unit price, or a document level charge, and it carries
@@ -84,18 +83,11 @@ func invoiceHasAmountsOutsideVAT(inv *bill.Invoice) bool {
 	return false
 }
 
-// invoiceStatesNoExemptAmounts checks that the invoice has neither the PP
-// tax nor an amount left out of the VAT base, both of which the eRačun
-// states as exempt (E) amounts.
+// invoiceStatesNoExemptAmounts checks that the invoice has no amount left
+// out of the VAT base, which the eRačun states as an exempt (E) amount.
 func invoiceStatesNoExemptAmounts(val any) bool {
 	inv, ok := val.(*bill.Invoice)
-	if !ok || inv == nil {
-		return true
-	}
-	if invoiceHasAmountsOutsideVAT(inv) {
-		return false
-	}
-	return inv.Totals == nil || inv.Totals.Taxes == nil || inv.Totals.Taxes.Category(hr.TaxCategoryPP) == nil
+	return !ok || inv == nil || !invoiceHasAmountsOutsideVAT(inv)
 }
 
 // keyNotTax checks that a charge's key is not tax.

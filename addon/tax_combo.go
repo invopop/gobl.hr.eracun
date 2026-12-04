@@ -82,13 +82,6 @@ func taxComboRules() *rules.Set {
 				is.Func("listed VATEX code", extensionsHaveListedVATEX),
 			),
 		),
-		rules.When(is.Func("is consumption tax", taxComboIsConsumptionTax),
-			rules.Field("percent",
-				rules.AssertIfPresent("03", "PP combo percent must be from 0% to 3%, the most a municipality may set (Local Taxes Act)",
-					is.Func("0% to 3%", consumptionTaxPercentValid),
-				),
-			),
-		),
 	)
 }
 

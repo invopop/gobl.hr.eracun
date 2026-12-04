@@ -3,7 +3,7 @@ module github.com/invopop/gobl.hr.eracun
 go 1.25.0
 
 require (
-	github.com/invopop/gobl v0.512.0
+	github.com/invopop/gobl v0.513.0
 	github.com/invopop/gobl.ubl v0.94.0
 	github.com/invopop/phorm v0.1.5
 	github.com/stretchr/testify v1.11.1
@@ -32,11 +32,8 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-// UNRELEASED DEPENDENCIES: remove before tagging or merging. These pin the
-// unreleased hr regime (gobl, merged to main) and the generic HR fields
-// (gobl.ubl, branch commits) by commit. Pin both to released versions once
-// they are released; the README lists what each pin waits for.
-replace (
-	github.com/invopop/gobl => github.com/invopop/gobl v0.512.1-0.20261123171451-b0bc8848d3f7
-	github.com/invopop/gobl.ubl => github.com/invopop/gobl.ubl v0.103.1-0.20261124165553-fc466d68d5f7
-)
+// UNRELEASED DEPENDENCY: remove before tagging or merging. This pins the
+// generic HR fields (gobl.ubl, branch commits) by commit. Pin it to a
+// released version once they are released; the README says what it waits
+// for.
+replace github.com/invopop/gobl.ubl => github.com/invopop/gobl.ubl v0.103.1-0.20261124165553-fc466d68d5f7

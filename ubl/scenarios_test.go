@@ -148,21 +148,27 @@ var scenarios = []scenario{
 		inv.Customer = customerNonEU()
 	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-23"},
 
-	// Amounts left out of the VAT base (HR-TB-2 labels POVNAK, PPMV, N and,
-	// on a received eRačun, PP): a line of its own or a document level
-	// charge, with no taxes and its label in its own extensions. The export
-	// writes each as category E with the pass-through VATEX code.
+	// Amounts left out of the VAT base (HR-TB-2 labels POVNAK, PP, PPMV and
+	// N): a line of its own or a document level charge, with no taxes and
+	// its label in its own extensions. The export writes each as category E
+	// with the pass-through VATEX code, and, when they share one label, names
+	// it in the exempt entry's text, as the official examples do.
 	{name: "deposit as a line of its own", edit: func(inv *bill.Invoice) {
 		l := lineOutsideVAT("Povratna naknada", 10, eracun.TaxLabelPOVNAK)
 		l.Quantity = num.MakeAmount(240, 0)
 		inv.Lines = append(inv.Lines, l)
-	}, check: checks(lineLabel(1, "HR:POVNAK"), lineCode(1, "VATEX-EU-79-C"), exemptRow("24.00", "VATEX-EU-79-C", ""))},
+	}, check: checks(lineLabel(1, "HR:POVNAK"), lineCode(1, "VATEX-EU-79-C"), exemptRow("24.00", "VATEX-EU-79-C", "#HR:POVNAK#Povratna naknada"))},
 	{name: "deposit alone, on an invoice with no VAT at all", edit: func(inv *bill.Invoice) {
 		inv.Lines = []*bill.Line{lineOutsideVAT("Povratna naknada", 500, eracun.TaxLabelPOVNAK)}
-	}, check: exemptRow("5.00", "VATEX-EU-79-C", "")},
+	}, check: exemptRow("5.00", "VATEX-EU-79-C", "#HR:POVNAK#Povratna naknada")},
 	{name: "fee as a charge without a label", edit: func(inv *bill.Invoice) {
 		inv.Charges = []*bill.Charge{{Reason: "Turistička pristojba", Amount: num.MakeAmount(1000, 2)}}
-	}, check: checks(chargeLabel(0, "HR:N"), chargeReason(0, "Turistička pristojba"), exemptRow("10.00", "VATEX-EU-79-C", ""))},
+	}, check: checks(chargeLabel(0, "HR:N"), chargeReason(0, "Turistička pristojba"), exemptRow("10.00", "VATEX-EU-79-C", "#HR:N#Neoporeziva naknada"))},
+	{name: "tourist tax as a line of its own", edit: func(inv *bill.Invoice) {
+		l := lineOutsideVAT("Boravišna pristojba", 133, eracun.TaxLabelN)
+		l.Quantity = num.MakeAmount(4, 0)
+		inv.Lines = append(inv.Lines, l)
+	}, check: checks(lineLabel(1, "HR:N"), exemptRow("5.32", "VATEX-EU-79-C", "#HR:N#Neoporeziva naknada"))},
 	{name: "motor vehicle tax as a charge", edit: func(inv *bill.Invoice) {
 		inv.Charges = []*bill.Charge{{Reason: "Posebni porez na motorna vozila",
 			Amount: num.MakeAmount(200000, 2), Ext: outsideVAT(eracun.TaxLabelPPMV)}}
@@ -179,19 +185,11 @@ var scenarios = []scenario{
 		l := lineOutsideVAT("Povrat ambalaže", 10, eracun.TaxLabelPOVNAK)
 		l.Quantity = num.MakeAmount(-50, 0)
 		inv.Lines = append(inv.Lines, l)
-	}, check: checks(lineLabel(1, "HR:POVNAK"), exemptRow("-5.00", "VATEX-EU-79-C", ""))},
+	}, check: checks(lineLabel(1, "HR:POVNAK"), exemptRow("-5.00", "VATEX-EU-79-C", "#HR:POVNAK#Povratna naknada"))},
 	{name: "deposit given back as a discount with the HR tax category", edit: func(inv *bill.Invoice) {
 		inv.Discounts = []*bill.Discount{{Reason: "Povrat ambalaže", Amount: num.MakeAmount(500, 2),
 			Taxes: tax.Set{vat(tax.KeyStandard, tax.RateGeneral)}, Ext: outsideVAT(eracun.TaxLabelPOVNAK)}}
 	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-37"},
-	{name: "consumption tax as a charge, as a received eRačun has it", edit: func(inv *bill.Invoice) {
-		inv.Charges = []*bill.Charge{{
-			Reason:  "Porez na potrošnju",
-			Base:    num.NewAmount(10000, 2),
-			Percent: num.NewPercentage(3, 2),
-			Ext:     outsideVAT(eracun.TaxLabelPP),
-		}}
-	}, check: chargeLabel(0, "HR:PP")},
 	{name: "exempt line beside a deposit line and a fee", edit: func(inv *bill.Invoice) {
 		inv.Lines = append(inv.Lines,
 			line("Usluga", 2000, vatex("VATEX-EU-132-1B")),
@@ -212,7 +210,7 @@ var scenarios = []scenario{
 			exemptRow("23.00", "", "Oslobođeno PDV-a")),
 	},
 	{name: "exempt line with a VATEX code beside PP", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 		inv.Lines = append(inv.Lines, line("Usluga", 2000, vatex("VATEX-EU-132-1B")))
 	},
 		// The exempt supply gives its code alone, so the entry has no text:
@@ -249,92 +247,102 @@ var scenarios = []scenario{
 		inv.Lines = append(inv.Lines, lineOutsideVAT("Povratna naknada", 500, eracun.TaxLabelPOVNAK))
 	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-11", rule: "HR-BR-E-1"},
 
-	// The hr regime's consumption tax (PP) on the lines, which the export
-	// writes as the HR CIUS carries it: an exempt charge per rate (CIUS 5.2).
-	{name: "PP on a 25% line", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
-	}, check: checks(chargeReason(0, "Porez na potrošnju"), exemptRow("3.00", "VATEX-EU-79-C", "#HR:PP#Porez na potrošnju"))},
-	{name: "PP before VAT on its line", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = tax.Set{pp("3%"), vat(tax.KeyStandard, tax.RateGeneral)}
-	}, check: lineLabel(0, "HR:PDV25")},
-	{name: "PP at two rates beside a 13% line without it", edit: func(inv *bill.Invoice) {
+	// The consumption tax (PP): a document level charge without taxes, with
+	// the HR tax category PP, which the export writes as an exempt charge
+	// (CIUS 5.2), as a received eRačun has it.
+	{name: "PP charge on the drinks' amount", edit: func(inv *bill.Invoice) {
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
+	}, check: checks(chargeLabel(0, "HR:PP"), chargeReason(0, "Porez na potrošnju"), exemptRow("3.00", "VATEX-EU-79-C", "#HR:PP#Porez na potrošnju"))},
+	{name: "PP charge with the HR tax category in its reason", edit: func(inv *bill.Invoice) {
+		c := ppCharge("3%", 10000)
+		c.Reason = "#HR:PP#Porez na potrošnju"
+		inv.Charges = []*bill.Charge{c}
+	}, check: chargeReason(0, "Porez na potrošnju")},
+	{name: "PP charge as an amount without a percent", edit: func(inv *bill.Invoice) {
+		inv.Charges = []*bill.Charge{{Reason: "Porez na potrošnju", Amount: num.MakeAmount(300, 2), Ext: outsideVAT(eracun.TaxLabelPP)}}
+	}, check: chargeLabel(0, "HR:PP")},
+	{name: "PP charges at two rates beside a 13% line without PP", edit: func(inv *bill.Invoice) {
 		*inv = *catering()
-	}},
-	{name: "PP on 13% and 25% lines whose VAT rounds apart", edit: func(inv *bill.Invoice) {
-		roundingApart(inv)
-		for _, l := range inv.Lines {
-			l.Taxes = append(l.Taxes, pp("3%"))
-		}
-	}},
-	{name: "PP with prices that include VAT", edit: func(inv *bill.Invoice) {
+	}, check: checks(chargeLabel(1, "HR:PP"), chargeReason(1, "Porez na potrošnju"))},
+	{name: "PP charge with prices that include VAT", edit: func(inv *bill.Invoice) {
 		inv.Tax.PricesInclude = tax.CategoryVAT
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
+		inv.Charges = []*bill.Charge{ppCharge("3%", 8000)}
 	}},
-	{name: "PP on a line with a discount", edit: func(inv *bill.Invoice) {
+	{name: "PP charge beside a line with a discount", edit: func(inv *bill.Invoice) {
 		inv.Lines[0].Discounts = []*bill.LineDiscount{{Reason: "Popust", Percent: num.NewPercentage(10, 2)}}
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
+		inv.Charges = []*bill.Charge{ppCharge("3%", 9000)}
 	}},
-	{name: "PP beside a document discount without it", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
+	{name: "PP charge beside a document discount", edit: func(inv *bill.Invoice) {
 		inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(1000, 2),
 			Taxes: tax.Set{vat(tax.KeyStandard, tax.RateGeneral)}}}
+		inv.Charges = []*bill.Charge{ppCharge("3%", 9000)}
 	}},
-	{name: "PP on an exempt line", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyExempt, ""), pp("3%")}
+	{name: "PP charge beside an exempt line", edit: func(inv *bill.Invoice) {
+		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyExempt, "")}
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 		addNote(inv, tax.KeyExempt, "Oslobođeno PDV-a")
 	}, check: lineReason(0, "Oslobođeno PDV-a")},
-	{name: "PP from an issuer outside VAT", edit: func(inv *bill.Invoice) {
+	{name: "PP charge from an issuer outside VAT", edit: func(inv *bill.Invoice) {
 		inv.Supplier = supplierOutsideVAT()
-		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyExempt, ""), pp("3%")}
+		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyExempt, "")}
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 		addNote(inv, tax.KeyExempt, "Nije u sustavu PDV čl. 90. st. 1. Zakona o PDV-u")
 	},
 		// One E entry for the sale and the PP charge, with the sale's ground.
 		check: exemptRow("103.00", "", "Nije u sustavu PDV čl. 90. st. 1. Zakona o PDV-u"),
 	},
-	{name: "PP beside a deposit line", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
+	// Two HR tax categories share the one exempt entry, so its text names
+	// neither.
+	{name: "PP charge beside a deposit line", edit: func(inv *bill.Invoice) {
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 		inv.Lines = append(inv.Lines, lineOutsideVAT("Povratna naknada", 7, eracun.TaxLabelPOVNAK))
-	}},
-	{name: "PP in US dollars", edit: func(inv *bill.Invoice) {
+	}, check: exemptRow("3.07", "VATEX-EU-79-C", "")},
+	{name: "PP charge in US dollars", edit: func(inv *bill.Invoice) {
 		inv.Currency = "USD"
 		inv.ExchangeRates = []*currency.ExchangeRate{{From: "USD", To: "EUR", Amount: num.MakeAmount(9, 1)}}
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 	}},
-	{name: "PP on a credit note", edit: func(inv *bill.Invoice) {
+	{name: "PP charge on a credit note", edit: func(inv *bill.Invoice) {
 		inv.Type = bill.InvoiceTypeCreditNote
 		inv.Tax.Ext = inv.Tax.Ext.Set(eracun.ExtKeyProcess, "P10")
 		inv.Preceding = []*org.DocumentRef{{Code: "1-P1-1", IssueDate: cal.NewDate(2026, 2, 1)}}
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 	}},
-	{name: "PP above 3%", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("4%"))
-	}, fault: "GOBL-HR-ERACUN-TAX-COMBO-03"},
-	{name: "negative PP", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("-3%"))
-	}, fault: "GOBL-HR-ERACUN-TAX-COMBO-03"},
-	{name: "PP without VAT on its line", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = tax.Set{pp("3%")}
-	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-26"},
-	{name: "PP on a document discount", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
-		inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(1000, 2),
-			Taxes: tax.Set{vat(tax.KeyStandard, tax.RateGeneral), pp("3%")}}}
-	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-28"},
-	{name: "PP on a document charge", edit: func(inv *bill.Invoice) {
-		inv.Charges = []*bill.Charge{{Reason: "Usluga", Amount: num.MakeAmount(1000, 2),
-			Taxes: tax.Set{vat(tax.KeyStandard, tax.RateGeneral), pp("3%")}}}
-	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-29"},
-	{name: "PP beside a charge with the HR tax category PP", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
-		inv.Charges = []*bill.Charge{{Reason: "Porez na potrošnju", Amount: num.MakeAmount(300, 2), Ext: outsideVAT(eracun.TaxLabelPP)}}
-	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-30"},
-	{name: "PP beside a line with the HR tax category PP", edit: func(inv *bill.Invoice) {
-		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, pp("3%"))
-		inv.Lines = append(inv.Lines, lineOutsideVAT("Porez na potrošnju", 300, eracun.TaxLabelPP))
-	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-30"},
-	{name: "PP beside an outside scope line", edit: func(inv *bill.Invoice) {
+	{name: "PP charge above 3%", edit: func(inv *bill.Invoice) {
+		inv.Charges = []*bill.Charge{ppCharge("4%", 10000)}
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-41"},
+	{name: "negative PP charge", edit: func(inv *bill.Invoice) {
+		inv.Charges = []*bill.Charge{ppCharge("-3%", 10000)}
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-41"},
+	// A percent without a base would be taken on every line, food too.
+	{name: "PP charge with a percent and no base", edit: func(inv *bill.Invoice) {
+		c := ppCharge("3%", 0)
+		c.Base = nil
+		inv.Charges = []*bill.Charge{c}
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-42"},
+	// The base is the drinks' amount, more than zero, but on a storno, a
+	// corrective invoice with the cancelled invoice's amounts made negative.
+	{name: "PP charge with a negative base", edit: func(inv *bill.Invoice) {
+		inv.Charges = []*bill.Charge{ppCharge("3%", -10000)}
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-43"},
+	{name: "PP charge on a storno", edit: func(inv *bill.Invoice) {
+		inv.Type = bill.InvoiceTypeCorrective
+		inv.Tax.Ext = inv.Tax.Ext.Set(eracun.ExtKeyProcess, "P10")
+		inv.Preceding = []*org.DocumentRef{{Code: "1-P1-1", IssueDate: cal.NewDate(2026, 2, 1)}}
+		inv.Lines[0].Quantity = num.MakeAmount(-1, 0)
+		inv.Payment = nil
+		inv.Charges = []*bill.Charge{ppCharge("3%", -10000)}
+	}, check: exemptRow("-3.00", "VATEX-EU-79-C", "#HR:PP#Porez na potrošnju")},
+	// PP may also be a line of its own, as any amount left out of the VAT
+	// base may (FAQ Izdavanje i primanje eRačuna, question 19), which a
+	// received eRačun can have.
+	{name: "PP as a line of its own", edit: func(inv *bill.Invoice) {
+		inv.Lines = append([]*bill.Line{lineOutsideVAT("Porez na potrošnju", 300, eracun.TaxLabelPP)}, inv.Lines...)
+	}, check: checks(lineLabel(0, "HR:PP"), lineCode(0, "VATEX-EU-79-C"), exemptRow("3.00", "VATEX-EU-79-C", "#HR:PP#Porez na potrošnju"))},
+	{name: "PP charge beside an outside scope line", edit: func(inv *bill.Invoice) {
 		inv.Customer = customerWithoutVATNumber()
-		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyOutsideScope, ""), pp("3%")}
+		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyOutsideScope, "")}
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 		addNote(inv, tax.KeyOutsideScope, "Nije predmet oporezivanja")
 	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-32", rule: "BR-O-11"},
 

@@ -43,11 +43,9 @@ const (
 
 // HR VAT category labels (HR-TB-2, "HR oznaka kategorije PDV-a"), the codes of
 // the ExtKeyTaxCategory extension. The first nine are the VAT categories, set
-// on a VAT combo from its key and rate. POVNAK, PPMV and N are not VAT
+// on a VAT combo from its key and rate. POVNAK, PP, PPMV and N are not VAT
 // categories: they name an amount left out of the VAT base, in the extensions
-// of the line or charge without taxes that carries it. PP names the
-// consumption tax the same way on a received eRačun; an issuer charges it
-// with the hr regime's PP tax category on its lines.
+// of the line or charge without taxes that carries it.
 const (
 	TaxLabelPDV25  cbc.Code = "PDV25"
 	TaxLabelPDV13  cbc.Code = "PDV13"
@@ -106,10 +104,10 @@ var extensions = []*cbc.Definition{
 			i18n.EN: here.Doc(`
 				HR tax category (HR-TB-2). On a VAT combo it is set automatically
 				from the tax key and rate. An amount left out of the VAT base, one
-				collected for a third party (POVNAK, PPMV) or any other fee that
-				is not taxed (N), is a line or a document level charge without
-				taxes, and has the category in its own extensions. PP there is how
-				a received eRačun carries the consumption tax.
+				collected for a third party (POVNAK, PP, PPMV) or any other fee
+				that is not taxed (N), is a line or a document level charge
+				without taxes, and has the category in its own extensions. The
+				consumption tax (PP) is such a charge.
 			`),
 		},
 		Values: []*cbc.Definition{

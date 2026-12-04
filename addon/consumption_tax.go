@@ -3,29 +3,32 @@ package eracun
 import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/num"
-	"github.com/invopop/gobl/regimes/hr"
-	"github.com/invopop/gobl/tax"
 )
 
-// The consumption tax (porez na potrošnju, PP) is the hr regime's tax
-// category on drinks served in catering, charged on a line beside its VAT.
-// The HR CIUS has no tax of that kind: it carries PP as an amount left out
-// of the VAT base, an exempt document level charge per rate (CIUS example
-// 5.2), and the UBL export writes it that way. These rules refuse the PP the
-// export can't write.
+// The consumption tax (porez na potrošnju, PP) on drinks served in catering
+// is a document level charge without taxes, with the HR tax category PP in
+// its extensions, the way the HR CIUS carries it (example 5.2) and a received
+// eRačun has it. The hr regime has no PP tax category: nothing in an eRačun
+// ties PP to the lines it was charged on.
 
 // maxConsumptionTaxPercent is the highest consumption tax rate a
 // municipality or city may set (Local Taxes Act).
 var maxConsumptionTaxPercent = num.MakePercentage(3, 2)
 
-func taxComboIsConsumptionTax(val any) bool {
-	tc, ok := val.(*tax.Combo)
-	return ok && tc != nil && tc.Category == hr.TaxCategoryPP
+// chargeIsConsumptionTax says whether a document level charge is the
+// consumption tax: one without taxes, with the HR tax category PP.
+func chargeIsConsumptionTax(val any) bool {
+	c, ok := val.(*bill.Charge)
+	return ok && ChargeOutsideVAT(c) && c.Ext.Get(ExtKeyTaxCategory) == TaxLabelPP
+}
+
+func chargeIsConsumptionTaxWithPercent(val any) bool {
+	c, ok := val.(*bill.Charge)
+	return ok && chargeIsConsumptionTax(c) && c.Percent != nil
 }
 
 // consumptionTaxPercentValid checks a consumption tax percent is within the
-// rates a municipality may set. GOBL itself requires the percent, since the
-// regime has no rates for PP.
+// rates a municipality may set.
 func consumptionTaxPercentValid(val any) bool {
 	p, ok := val.(*num.Percentage)
 	if !ok || p == nil {
@@ -34,51 +37,16 @@ func consumptionTaxPercentValid(val any) bool {
 	return !p.IsNegative() && p.Compare(maxConsumptionTaxPercent) <= 0
 }
 
-func lineHasConsumptionTax(val any) bool {
-	l, ok := val.(*bill.Line)
-	return ok && l != nil && l.Taxes.Get(hr.TaxCategoryPP) != nil
+// amountPositive checks an amount, such as a consumption tax base, is more
+// than zero.
+func amountPositive(val any) bool {
+	a, ok := val.(*num.Amount)
+	return ok && a != nil && a.IsPositive()
 }
 
-func taxesHaveVAT(val any) bool {
-	ts, _ := val.(tax.Set)
-	return ts.Get(tax.CategoryVAT) != nil
-}
-
-func taxesHaveNoConsumptionTax(val any) bool {
-	ts, _ := val.(tax.Set)
-	return ts.Get(hr.TaxCategoryPP) == nil
-}
-
-// invoiceHasNoPassThroughPP checks that no line or charge left out of the
-// VAT base has the HR tax category PP, the way a received eRačun carries the
-// consumption tax.
-func invoiceHasNoPassThroughPP(val any) bool {
+// invoiceIsNotCorrective says whether an invoice is of any type but
+// corrective, the one whose amounts may all be negative.
+func invoiceIsNotCorrective(val any) bool {
 	inv, ok := val.(*bill.Invoice)
-	if !ok || inv == nil {
-		return true
-	}
-	for _, l := range inv.Lines {
-		if LineOutsideVAT(l) && l.Ext.Get(ExtKeyTaxCategory) == TaxLabelPP {
-			return false
-		}
-	}
-	for _, c := range inv.Charges {
-		if ChargeOutsideVAT(c) && c.Ext.Get(ExtKeyTaxCategory) == TaxLabelPP {
-			return false
-		}
-	}
-	return true
-}
-
-func invoiceHasConsumptionTax(val any) bool {
-	inv, ok := val.(*bill.Invoice)
-	if !ok || inv == nil {
-		return false
-	}
-	for _, l := range inv.Lines {
-		if lineHasConsumptionTax(l) {
-			return true
-		}
-	}
-	return false
+	return ok && inv != nil && inv.Type != bill.InvoiceTypeCorrective
 }

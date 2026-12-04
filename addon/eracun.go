@@ -99,22 +99,21 @@ func newAddon() *tax.AddonDef {
 				rule, and one that sets another rule is refused.
 
 				An amount left out of the VAT base, such as the return fee on
-				packaging (POVNAK), the special tax on motor vehicles (PPMV) or
-				another fee that is not taxed (N), has no VAT combo: it is a line of
-				its own or a document level charge without taxes, with its HR tax
-				category in its own extensions. A line must name it; a charge
-				without one is taken as N and needs a reason. The UBL export writes
-				such an amount as the HR CIUS does, exempt in the core and outside
-				the VAT base in the HR breakdown.
+				packaging (POVNAK), the consumption tax on drinks in catering (PP),
+				the special tax on motor vehicles (PPMV) or another fee that is not
+				taxed (N), has no VAT combo: it is a line of its own or a document
+				level charge without taxes, with its HR tax category in its own
+				extensions. A line must name it; a charge without one is taken as N
+				and needs a reason. The UBL export writes such an amount as the HR
+				CIUS does, exempt in the core and outside the VAT base in the HR
+				breakdown.
 
-				The consumption tax on drinks in catering is the hr regime's PP tax,
-				charged on each line beside its VAT at up to 3%. The UBL export writes
-				it as the HR CIUS carries it: an exempt document level charge per
-				rate, on the amounts of the lines that carry it. So PP on a document
-				level discount or charge is refused. A supplier not registered for
-				VAT charges PP on its exempt lines like any other supplier: its
-				exempt sales and the PP charge share the one exempt entry of the VAT
-				breakdown. A received eRačun keeps PP as that charge.
+				The consumption tax is a charge without taxes with the HR tax
+				category PP, the way a received eRačun carries it, with a percent of
+				up to 3% and the drinks' amount as its base, more than zero except
+				on a corrective invoice, such as a storno. The hr regime has no PP
+				tax category: nothing in an eRačun ties PP to the lines it is
+				charged on.
 
 				Statuses are application responses the buyer sends the supplier,
 				each with one line about one invoice. A rejection needs a

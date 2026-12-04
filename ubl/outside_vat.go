@@ -96,7 +96,9 @@ func outsideVATTaxCategory(label cbc.Code) *goblubl.TaxCategory {
 // breakdown (BR-E-01): the entry added here comes after those of gobl.ubl,
 // and mergeTaxSubtotals keeps the first ground it finds, so an exempt supply
 // on the same invoice gives the entry its code and text, and the
-// pass-through code shows only on an invoice with no exempt supply.
+// pass-through code shows only on an invoice with no exempt supply. There,
+// amounts under one HR tax category give the entry the text the official
+// examples have, unless a VAT note gives one.
 func exportAmountsOutsideVAT(inv *bill.Invoice, out *goblubl.Invoice) error {
 	lines, err := pairedLines(inv, out)
 	if err != nil {
@@ -130,7 +132,8 @@ func exportAmountsOutsideVAT(inv *bill.Invoice, out *goblubl.Invoice) error {
 		ac.TaxCategory = []*goblubl.TaxCategory{tc}
 		sum = sum.Add(c.charge.Amount)
 	})
-	if len(amountsOutsideVAT(inv)) == 0 {
+	amounts := amountsOutsideVAT(inv)
+	if len(amounts) == 0 {
 		return nil
 	}
 	// gobl.ubl writes the tax total of an invoice with no taxes too.
@@ -143,9 +146,20 @@ func exportAmountsOutsideVAT(inv *bill.Invoice, out *goblubl.Invoice) error {
 	st.TaxCategory.Name = nil
 	if n := exemptNote(inv); n != nil {
 		st.TaxCategory.TaxExemptionReason = &n.Text
+	} else if len(amounts) == 1 {
+		st.TaxCategory.TaxExemptionReason = ptr(outsideVATReason(amounts[0].label))
 	}
 	out.TaxTotal[0].TaxSubtotal = append(out.TaxTotal[0].TaxSubtotal, st)
 	return nil
+}
+
+// outsideVATReason is the exemption reason text the official examples give
+// the VAT breakdown entry of amounts left out of the VAT base under one HR
+// tax category: that category and its name, such as "#HR:PP#Porez na
+// potrošnju" (example 5.2). The entry's own category, E, doesn't say which
+// HR tax category it is.
+func outsideVATReason(label cbc.Code) string {
+	return "#" + taxCategoryPrefix + label.String() + "#" + eracun.TaxLabelName(label)
 }
 
 // exemptNote provides the invoice's VAT note for exempt amounts, if it has
