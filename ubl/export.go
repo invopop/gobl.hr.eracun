@@ -47,9 +47,6 @@ func exportHR(_ *goblubl.Format, env *gobl.Envelope, doc goblubl.Document) error
 		return err
 	}
 	exportChargeTaxCategories(inv, out)
-	if err := exportConsumptionTax(inv, out); err != nil {
-		return err
-	}
 	if err := exportAmountsOutsideVAT(inv, out); err != nil {
 		return err
 	}
@@ -108,6 +105,10 @@ func ptrValue(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+func ptr(s string) *string {
+	return &s
 }
 
 func addAmounts(a, b goblubl.Amount) (goblubl.Amount, error) {
@@ -359,18 +360,17 @@ func taxCategoryName(ext tax.Extensions) *string {
 
 // exportHRFISK20Data adds the HR extension data: the cash basis VAT flag,
 // and the HR VAT breakdown and totals when the invoice has exempt amounts
-// (HR-BR-26). The amounts left out of the VAT base and the consumption tax
-// are among them, as the core states both as exempt.
+// (HR-BR-26). The amounts left out of the VAT base, the consumption tax (PP)
+// among them, count, as the core states them as exempt.
 func exportHRFISK20Data(inv *bill.Invoice, out *goblubl.Invoice) error {
 	data := new(HRFISK20Data)
 	if inv.HasTags(hr.TagCashBasis) {
 		data.HRObracunPDVPoNaplati = cashBasisText
 	}
 	vat := vatTotal(inv)
-	pp := consumptionTaxTotal(inv)
 	outside := amountsOutsideVAT(inv)
-	if hasExemptRate(vat) || pp != nil || len(outside) > 0 {
-		data.HRTaxTotal, data.HRLegalMonetaryTotal = hrTotals(inv, vat, pp, outside)
+	if hasExemptRate(vat) || len(outside) > 0 {
+		data.HRTaxTotal, data.HRLegalMonetaryTotal = hrTotals(inv, vat, outside)
 	}
 	if data.HRObracunPDVPoNaplati == "" && data.HRTaxTotal == nil {
 		return nil
@@ -411,9 +411,9 @@ func hasRateCategory(vat *tax.CategoryTotal, category cbc.Code) bool {
 // hrTotals breaks the totals down by HR tax category: an entry for each VAT
 // rate total, then an entry out of the VAT scope (O) for each HR tax category
 // of the amounts left out of the VAT base, under its own scheme (HR-BR-29,
-// HR-BR-32). The consumption tax follows, as in the official example: one O
-// entry under its LOC scheme for all its rates.
-func hrTotals(inv *bill.Invoice, vat, pp *tax.CategoryTotal, outside []outsideVATAmount) (*HRTaxTotal, *HRLegalMonetaryTotal) {
+// HR-BR-32), such as one entry under the LOC scheme for the consumption tax
+// (PP), whatever its rates, as in the official example.
+func hrTotals(inv *bill.Invoice, vat *tax.CategoryTotal, outside []outsideVATAmount) (*HRTaxTotal, *HRLegalMonetaryTotal) {
 	ccy := inv.Currency
 	amount := func(a num.Amount) goblubl.Amount {
 		id := ccy.String()
@@ -469,20 +469,9 @@ func hrTotals(inv *bill.Invoice, vat, pp *tax.CategoryTotal, outside []outsideVA
 		tt.HRTaxSubtotals = append(tt.HRTaxSubtotals, outsideEntry(a.label, a.amount))
 		outOfScope = outOfScope.Add(a.amount)
 	}
-	// The tax exclusive amount as written (BT-109), with the PP charges.
-	total := inv.Totals.Total
-	if pp != nil {
-		ppAmount := ccy.Def().Zero()
-		for _, r := range pp.Rates {
-			ppAmount = ppAmount.Add(r.Amount)
-		}
-		tt.HRTaxSubtotals = append(tt.HRTaxSubtotals, outsideEntry(eracun.TaxLabelPP, ppAmount))
-		outOfScope = outOfScope.Add(ppAmount)
-		total = total.Add(ppAmount)
-	}
 	tt.TaxAmount = amount(taxAmount)
 	return tt, &HRLegalMonetaryTotal{
-		TaxExclusiveAmount:    amount(total.Subtract(outOfScope)),
+		TaxExclusiveAmount:    amount(inv.Totals.Total.Subtract(outOfScope)),
 		OutOfScopeOfVATAmount: amount(outOfScope),
 	}
 }

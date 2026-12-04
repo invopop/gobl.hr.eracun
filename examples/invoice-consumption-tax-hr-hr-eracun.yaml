@@ -43,8 +43,6 @@ customer:
       code: "51000"
       country: "HR"
 
-# The drinks carry the consumption tax (PP) beside their VAT, at the rate
-# the city sets; the meal doesn't.
 lines:
   - quantity: 3
     item:
@@ -57,8 +55,6 @@ lines:
     taxes:
       - cat: VAT
         rate: general
-      - cat: PP
-        percent: "3%"
   - quantity: 2
     item:
       name: "Vino 0,75 l"
@@ -70,8 +66,6 @@ lines:
     taxes:
       - cat: VAT
         rate: general
-      - cat: PP
-        percent: "3%"
   - quantity: 4
     item:
       name: "Ručak"
@@ -83,6 +77,16 @@ lines:
     taxes:
       - cat: VAT
         rate: reduced
+
+# The consumption tax (PP) on the drinks, at the rate the city sets, is a
+# document level charge without taxes, with the drinks' amount (3 x 4.00 +
+# 2 x 25.00) as its base. The meal doesn't carry it.
+charges:
+  - reason: "Porez na potrošnju"
+    base: "62.00"
+    percent: "3%"
+    ext:
+      hr-eracun-tax-category: "PP"
 
 payment:
   terms:

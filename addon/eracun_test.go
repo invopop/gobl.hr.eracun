@@ -290,33 +290,30 @@ func TestInvoiceRules(t *testing.T) {
 			outsideVAT(inv)
 			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Rate: tax.RateGeneral}}
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-13"},
-		{"PP above 3%", func(inv *bill.Invoice) {
-			inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(num.MakePercentage(31, 3)))
-		}, "GOBL-HR-ERACUN-TAX-COMBO-03"},
-		{"negative PP", func(inv *bill.Invoice) {
-			inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(num.MakePercentage(-3, 2)))
-		}, "GOBL-HR-ERACUN-TAX-COMBO-03"},
-		{"PP without VAT on its line", func(inv *bill.Invoice) {
-			inv.Lines[0].Taxes = tax.Set{consumptionTax(num.MakePercentage(3, 2))}
-		}, "GOBL-HR-ERACUN-BILL-INVOICE-26"},
-		{"PP on a document discount", func(inv *bill.Invoice) {
+		{"PP as a tax on a line", func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(num.MakePercentage(3, 2)))
+		}, "GOBL-HR-ERACUN-TAX-COMBO-05"},
+		{"PP as a tax on a document discount", func(inv *bill.Invoice) {
 			inv.Discounts = []*bill.Discount{{Amount: num.MakeAmount(500, 2), Taxes: tax.Set{
 				{Category: tax.CategoryVAT, Rate: tax.RateGeneral}, consumptionTax(num.MakePercentage(3, 2)),
 			}}}
-		}, "GOBL-HR-ERACUN-BILL-INVOICE-28"},
-		{"PP on a document charge", func(inv *bill.Invoice) {
+		}, "GOBL-HR-ERACUN-TAX-COMBO-05"},
+		{"PP as a tax on a document charge", func(inv *bill.Invoice) {
 			inv.Charges = []*bill.Charge{{Amount: num.MakeAmount(500, 2), Taxes: tax.Set{
 				{Category: tax.CategoryVAT, Rate: tax.RateGeneral}, consumptionTax(num.MakePercentage(3, 2)),
 			}}}
-		}, "GOBL-HR-ERACUN-BILL-INVOICE-29"},
-		{"PP on a line beside a charge labelled PP", func(inv *bill.Invoice) {
-			inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(num.MakePercentage(3, 2)))
-			inv.Charges = []*bill.Charge{{Reason: "Porez na potrošnju", Amount: num.MakeAmount(300, 2), Ext: outsideVATLabel(eracun.TaxLabelPP)}}
-		}, "GOBL-HR-ERACUN-BILL-INVOICE-30"},
-		{"PP on a line beside a line labelled PP", func(inv *bill.Invoice) {
-			inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(num.MakePercentage(3, 2)))
-			inv.Lines = append(inv.Lines, lineOutsideVAT("Porez na potrošnju", 300, eracun.TaxLabelPP))
-		}, "GOBL-HR-ERACUN-BILL-INVOICE-30"},
+		}, "GOBL-HR-ERACUN-TAX-COMBO-05"},
+		{"PP charge above 3%", func(inv *bill.Invoice) {
+			inv.Charges = []*bill.Charge{consumptionTaxCharge(num.MakePercentage(31, 3))}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-41"},
+		{"negative PP charge", func(inv *bill.Invoice) {
+			inv.Charges = []*bill.Charge{consumptionTaxCharge(num.MakePercentage(-3, 2))}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-41"},
+		{"PP charge with a percent and no base", func(inv *bill.Invoice) {
+			c := consumptionTaxCharge(num.MakePercentage(3, 2))
+			c.Base = nil
+			inv.Charges = []*bill.Charge{c}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-42"},
 		{"VATEX code the Tax Administration doesn't list", func(inv *bill.Invoice) {
 			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt,
 				Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "VATEX-EU-135-1"})}}
@@ -335,7 +332,7 @@ func TestInvoiceRules(t *testing.T) {
 			inv.Lines = append(inv.Lines, l)
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-33"},
 		{"line without taxes labelled as a VAT category", func(inv *bill.Invoice) {
-			inv.Lines = append(inv.Lines, lineOutsideVAT("Povratna naknada", 500, eracun.TaxLabelE))
+			inv.Lines = append(inv.Lines, lineOutsideVAT("Usluga", 500, eracun.TaxLabelE))
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-33"},
 		{"charge without taxes labelled as a VAT category", func(inv *bill.Invoice) {
 			inv.Charges = []*bill.Charge{{Reason: "Dostava", Amount: num.MakeAmount(500, 2), Ext: outsideVATLabel(eracun.TaxLabelPDV25)}}
@@ -364,10 +361,11 @@ func TestInvoiceRules(t *testing.T) {
 			inv.Tax.Notes = []*tax.Note{{Category: tax.CategoryVAT, Key: tax.KeyExport, Text: "Izvoz"}}
 			inv.Lines = append(inv.Lines, lineOutsideVAT("Povratna naknada", 500, eracun.TaxLabelPOVNAK))
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-10"},
-		{"PP beside an O line", func(inv *bill.Invoice) {
+		{"PP charge beside an O line", func(inv *bill.Invoice) {
 			inv.Customer.TaxID = &tax.Identity{Country: "HR"}
 			inv.Customer.Endpoints = []*org.Endpoint{{URI: "iso6523-actorid-upis::9934:11111111119"}}
-			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyOutsideScope}, consumptionTax(num.MakePercentage(3, 2))}
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyOutsideScope}}
+			inv.Charges = []*bill.Charge{consumptionTaxCharge(num.MakePercentage(3, 2))}
 			inv.Tax.Notes = []*tax.Note{{Category: tax.CategoryVAT, Key: tax.KeyOutsideScope, Text: "Nije predmet oporezivanja"}}
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-32"},
 	}
@@ -912,14 +910,14 @@ func TestSupplierNotRegisteredForVAT(t *testing.T) {
 }
 
 // TestSupplierNotRegisteredForVATWithPP checks that a supplier not registered
-// for VAT may charge PP on its exempt lines, as hr-fiskal-b2c-v1 lets it.
+// for VAT may charge PP beside its exempt lines, as any other supplier.
 func TestSupplierNotRegisteredForVATWithPP(t *testing.T) {
 	inv := testInvoice()
 	outsideVAT(inv)
-	inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(num.MakePercentage(3, 2)))
+	inv.Charges = []*bill.Charge{consumptionTaxCharge(num.MakePercentage(3, 2))}
 	require.NoError(t, inv.Calculate())
 	require.NoError(t, rules.Validate(inv))
-	assert.NotNil(t, inv.Totals.Taxes.Category(hr.TaxCategoryPP))
+	assert.Equal(t, "3.00", inv.Charges[0].Amount.String())
 }
 
 // TestOutsideScopeWithoutVATNumbers checks that an invoice with an O amount
@@ -974,22 +972,39 @@ func TestEndpointNotDerivedBesideSchemeInbox(t *testing.T) {
 	assert.Empty(t, inv.Supplier.Endpoints)
 }
 
-// consumptionTax is the hr regime's consumption tax (PP) at a percent.
+// consumptionTax is the hr regime's consumption tax (PP) at a percent, as a
+// tax combo, which the addon refuses.
 func consumptionTax(p num.Percentage) *tax.Combo {
 	return &tax.Combo{Category: hr.TaxCategoryPP, Percent: &p}
 }
 
-func TestConsumptionTaxValid(t *testing.T) {
+// consumptionTaxCharge is the consumption tax (PP) at a percent of the
+// drinks' 100.00, as the document level charge without taxes the eRačun
+// carries it in.
+func consumptionTaxCharge(p num.Percentage) *bill.Charge {
+	return &bill.Charge{
+		Reason:  "Porez na potrošnju",
+		Base:    num.NewAmount(10000, 2),
+		Percent: &p,
+		Ext:     outsideVATLabel(eracun.TaxLabelPP),
+	}
+}
+
+func TestConsumptionTaxChargeValid(t *testing.T) {
 	for _, p := range []num.Percentage{num.MakePercentage(0, 2), num.MakePercentage(25, 3), num.MakePercentage(3, 2)} {
 		t.Run(p.String(), func(t *testing.T) {
 			inv := testInvoice()
-			inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(p))
-			// A line's own attributes stay.
-			inv.Lines[0].Item.Attributes = []*org.Attribute{{Label: "Zapremina", Text: "0,5 l"}}
+			inv.Charges = []*bill.Charge{consumptionTaxCharge(p)}
 			require.NoError(t, inv.Calculate())
 			require.NoError(t, rules.Validate(inv))
 		})
 	}
+	t.Run("amount without a percent", func(t *testing.T) {
+		inv := testInvoice()
+		inv.Charges = []*bill.Charge{{Reason: "Porez na potrošnju", Amount: num.MakeAmount(300, 2), Ext: outsideVATLabel(eracun.TaxLabelPP)}}
+		require.NoError(t, inv.Calculate())
+		require.NoError(t, rules.Validate(inv))
+	})
 }
 
 // outsideVATLabel is the HR tax category of an amount left out of the VAT

@@ -4,7 +4,7 @@
 		"uuid": "8a51fd30-2a27-11ee-be56-0242ac120002",
 		"dig": {
 			"alg": "sha256",
-			"val": "22f4f9ce57332d438566e41db34b12870aa37bf961fd6a5d81b5e8c35a3005e6"
+			"val": "86255477ca7a823106cf22ae38753a4dc218e10c99df1a9f55be4372e29a98bb"
 		},
 		"from": "iso6523-actorid-upis::9934:12345678903",
 		"to": "iso6523-actorid-upis::9934:11111111119"
@@ -113,13 +113,6 @@
 							"hr-eracun-tax-category": "PDV25",
 							"untdid-tax-category": "S"
 						}
-					},
-					{
-						"cat": "PP",
-						"percent": "3%",
-						"ext": {
-							"untdid-tax-category": "O"
-						}
 					}
 				],
 				"total": "12.00"
@@ -148,13 +141,6 @@
 						"ext": {
 							"hr-eracun-tax-category": "PDV25",
 							"untdid-tax-category": "S"
-						}
-					},
-					{
-						"cat": "PP",
-						"percent": "3%",
-						"ext": {
-							"untdid-tax-category": "O"
 						}
 					}
 				],
@@ -190,6 +176,18 @@
 				"total": "72.00"
 			}
 		],
+		"charges": [
+			{
+				"i": 1,
+				"reason": "Porez na potrošnju",
+				"base": "62.00",
+				"percent": "3%",
+				"amount": "1.86",
+				"ext": {
+					"hr-eracun-tax-category": "PP"
+				}
+			}
+		],
 		"payment": {
 			"terms": {
 				"due_dates": [
@@ -214,7 +212,8 @@
 		},
 		"totals": {
 			"sum": "134.00",
-			"total": "134.00",
+			"charge": "1.86",
+			"total": "135.86",
 			"taxes": {
 				"categories": [
 					{
@@ -242,25 +241,11 @@
 							}
 						],
 						"amount": "24.86"
-					},
-					{
-						"code": "PP",
-						"rates": [
-							{
-								"ext": {
-									"untdid-tax-category": "O"
-								},
-								"base": "62.00",
-								"percent": "3%",
-								"amount": "1.86"
-							}
-						],
-						"amount": "1.86"
 					}
 				],
-				"sum": "26.72"
+				"sum": "24.86"
 			},
-			"tax": "26.72",
+			"tax": "24.86",
 			"total_with_tax": "160.72",
 			"payable": "160.72"
 		}
