@@ -73,7 +73,8 @@ from gobl.ubl, or `convert.Import`/`convert.Export`.
 | `hr-eracun-process` | Business process (BT-23), written to the UBL `ProfileID`: `P1` to `P12`, or `P99:` followed by a label agreed with the buyer. |
 | `hr-eracun-tax-category` | HR tax category (HR-TB-2). On a VAT combo, one of `PDV25`, `PDV13`, `PDV5`, `Z`, `K`, `G`, `AE`, `E` or `O`, set from the tax key and rate. On a line or charge without taxes, the category of an amount left out of the VAT base: `POVNAK`, `PP`, `PPMV` or `N` (see [Amounts left out of the VAT base](#amounts-left-out-of-the-vat-base) and [Consumption tax (PP)](#consumption-tax-pp)). |
 | `hr-eracun-vat-status` | Whether the supplier is registered for VAT: `registered` or `not-registered`. Required on the supplier of every invoice (see [Supplier](#supplier)). |
-| `hr-eracun-rejection-reason` | Kind of reason for rejecting an invoice (AR-BT-12): `N`, `U` or `O`, the same code the buyer reports to the Tax Administration. |
+| `hr-eracun-rejection-reason` | Kind of reason for rejecting an invoice (AR-BT-12): `N`, `U` or `O`, the same code the buyer reports to the Tax Administration. The application response carries only this code for the reason, so the reason's key is `other`, set when left empty; another key is refused. |
+| `hr-eracun-response-code` | Response code of an application response (AR-BT-10), on its status line: `AB`, `IP`, `UQ`, `CA`, `RE`, `AP` or `PD`. Import keeps the code received, so a conditional acceptance stays `CA` with the key `accepted`, and export writes it. When missing it is set from the key (`AP` for `accepted`). It must agree with the key: `AB` acknowledged, `IP` processing, `UQ` querying, `CA` or `AP` accepted, `RE` rejected, `PD` paid. |
 
 The `hr` regime's invoice tag `cash-basis` marks VAT accounted for when the
 invoice is paid. The regime adds the legal VAT note, and the UBL export writes

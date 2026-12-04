@@ -22,6 +22,11 @@ const (
 	// Administration.
 	ExtKeyRejectionReason cbc.Key = "hr-eracun-rejection-reason"
 
+	// ExtKeyResponseCode is the response code of an application response
+	// (AR-BT-10), on its status line. The line key carries its meaning, but
+	// not every code: AP and CA are both an acceptance.
+	ExtKeyResponseCode cbc.Key = "hr-eracun-response-code"
+
 	// ExtKeyVATStatus says whether the supplier is registered for VAT. Its
 	// tax ID can't: every Croatian business has an OIB, and a Croatian VAT
 	// number is HR followed by the OIB.
@@ -67,6 +72,20 @@ const (
 	RejectionReasonN cbc.Code = "N"
 	RejectionReasonU cbc.Code = "U"
 	RejectionReasonO cbc.Code = "O"
+)
+
+// Application response codes (ExtKeyResponseCode), the codes of the Peppol
+// invoice response list (UNCL4343 subset, T111) the HR application response
+// uses (AR-BT-10). Every intermediary must support RE; the others are sent
+// only by agreement between the supplier and the buyer.
+const (
+	ResponseCodeAB cbc.Code = "AB"
+	ResponseCodeIP cbc.Code = "IP"
+	ResponseCodeUQ cbc.Code = "UQ"
+	ResponseCodeCA cbc.Code = "CA"
+	ResponseCodeRE cbc.Code = "RE"
+	ResponseCodeAP cbc.Code = "AP"
+	ResponseCodePD cbc.Code = "PD"
 )
 
 // PassThroughTaxLabels are the labels of amounts left out of the VAT base:
@@ -152,7 +171,9 @@ var extensions = []*cbc.Definition{
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
 				Kind of reason for rejecting an invoice (AR-BT-12), reported to the
-				Tax Administration with the same code.
+				Tax Administration with the same code. The HR application response
+				carries only this code for the reason, so the reason's key is
+				"other", set when the key is left empty.
 			`),
 		},
 		Values: []*cbc.Definition{
@@ -168,6 +189,32 @@ var extensions = []*cbc.Definition{
 				i18n.EN: "Other",
 				i18n.HR: "Ostalo",
 			}},
+		},
+	}, {
+		Key: ExtKeyResponseCode,
+		Name: i18n.String{
+			i18n.EN: "Response Code",
+			i18n.HR: "Kod odgovora",
+		},
+		Desc: i18n.String{
+			i18n.EN: here.Doc(`
+				Response code of an application response (AR-BT-10), from the
+				Peppol invoice response list (UNCL4343 subset) the HR specification
+				uses. It keeps the code a response was received with, which the
+				status line key can't always tell: AP and CA are both an
+				acceptance. When it is missing it is set from the key, AP for an
+				acceptance. It must agree with the key: AB acknowledged, IP
+				processing, UQ querying, CA or AP accepted, RE rejected and PD paid.
+			`),
+		},
+		Values: []*cbc.Definition{
+			{Code: ResponseCodeAB, Name: i18n.String{i18n.EN: "Message acknowledgement", i18n.HR: "Potvrda primitka"}},
+			{Code: ResponseCodeIP, Name: i18n.String{i18n.EN: "In process", i18n.HR: "U obradi"}},
+			{Code: ResponseCodeUQ, Name: i18n.String{i18n.EN: "Under query", i18n.HR: "Upit"}},
+			{Code: ResponseCodeCA, Name: i18n.String{i18n.EN: "Conditionally accepted", i18n.HR: "Uvjetno prihvaćeno"}},
+			{Code: ResponseCodeRE, Name: i18n.String{i18n.EN: "Rejected", i18n.HR: "Odbijeno"}},
+			{Code: ResponseCodeAP, Name: i18n.String{i18n.EN: "Accepted", i18n.HR: "Prihvaćeno"}},
+			{Code: ResponseCodePD, Name: i18n.String{i18n.EN: "Paid", i18n.HR: "Plaćeno"}},
 		},
 	},
 }

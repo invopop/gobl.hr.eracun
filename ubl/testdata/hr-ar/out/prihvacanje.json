@@ -36,6 +36,9 @@
 			"doc": {
 				"issue_date": "2026-07-10",
 				"code": "123-1-1"
+			},
+			"ext": {
+				"hr-eracun-response-code": "AP"
 			}
 		}
 	]
