@@ -3,25 +3,17 @@ package eracun
 import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/num"
-	"github.com/invopop/gobl/regimes/hr"
-	"github.com/invopop/gobl/tax"
 )
 
 // The consumption tax (porez na potrošnju, PP) on drinks served in catering
 // is a document level charge without taxes, with the HR tax category PP in
 // its extensions, the way the HR CIUS carries it (example 5.2) and a received
-// eRačun has it. The hr regime's PP tax category is not used: nothing in an
-// eRačun ties PP to the lines it was charged on, so a received PP could not
-// be read back as that tax, and issued and received invoices would differ.
+// eRačun has it. The hr regime has no PP tax category: nothing in an eRačun
+// ties PP to the lines it was charged on.
 
 // maxConsumptionTaxPercent is the highest consumption tax rate a
 // municipality or city may set (Local Taxes Act).
 var maxConsumptionTaxPercent = num.MakePercentage(3, 2)
-
-func taxComboIsNotConsumptionTax(val any) bool {
-	tc, ok := val.(*tax.Combo)
-	return !ok || tc == nil || tc.Category != hr.TaxCategoryPP
-}
 
 // chargeIsConsumptionTax says whether a document level charge is the
 // consumption tax: one without taxes, with the HR tax category PP.
@@ -43,4 +35,18 @@ func consumptionTaxPercentValid(val any) bool {
 		return true
 	}
 	return !p.IsNegative() && p.Compare(maxConsumptionTaxPercent) <= 0
+}
+
+// amountPositive checks an amount, such as a consumption tax base, is more
+// than zero.
+func amountPositive(val any) bool {
+	a, ok := val.(*num.Amount)
+	return ok && a != nil && a.IsPositive()
+}
+
+// invoiceIsNotCorrective says whether an invoice is of any type but
+// corrective, the one whose amounts may all be negative.
+func invoiceIsNotCorrective(val any) bool {
+	inv, ok := val.(*bill.Invoice)
+	return ok && inv != nil && inv.Type != bill.InvoiceTypeCorrective
 }

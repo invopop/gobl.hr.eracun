@@ -109,9 +109,10 @@ func newAddon() *tax.AddonDef {
 				breakdown.
 
 				The consumption tax is a charge without taxes with the HR tax
-				category PP, a percent of up to 3% and the drinks' amount as its
-				base, the way a received eRačun carries it. The hr regime's PP tax
-				category is refused: nothing in an eRačun ties PP to the lines it is
+				category PP, the way a received eRačun carries it, with a percent of
+				up to 3% and the drinks' amount as its base, more than zero except
+				on a corrective invoice, such as a storno. The hr regime has no PP
+				tax category: nothing in an eRačun ties PP to the lines it is
 				charged on.
 
 				Statuses are application responses the buyer sends the supplier,

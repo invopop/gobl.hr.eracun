@@ -379,6 +379,22 @@ func billInvoiceRules() *rules.Set {
 				),
 			),
 		),
+		// PP is a share of the drinks' amount, so its base is more than zero.
+		// A corrective invoice that cancels one, a storno, carries the
+		// original's amounts with the sign turned, PP's base too.
+		rules.When(is.Func("is not corrective", invoiceIsNotCorrective),
+			rules.Field("charges",
+				rules.Each(
+					rules.When(is.Func("is PP", chargeIsConsumptionTax),
+						rules.Field("base",
+							rules.AssertIfPresent("43", "charge with ext hr-eracun-tax-category PP must have a base greater than zero, the amount of the drinks without VAT; only a corrective invoice, such as a storno, has a negative one",
+								is.Func("greater than zero", amountPositive),
+							),
+						),
+					),
+				),
+			),
+		),
 		// A discount always has taxes (BR-32), so it can't be an amount left
 		// out of the VAT base: it would lower the VAT base instead.
 		rules.Field("discounts",

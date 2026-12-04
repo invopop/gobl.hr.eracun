@@ -82,11 +82,6 @@ func taxComboRules() *rules.Set {
 				is.Func("listed VATEX code", extensionsHaveListedVATEX),
 			),
 		),
-		// The consumption tax is a charge, not a tax on the lines, which the
-		// eRačun has no element for.
-		rules.Assert("05", "tax combo must not have the category PP: charge the consumption tax as a document level charge without taxes, with ext hr-eracun-tax-category PP, the reason Porez na potrošnju, and the drinks' amount as its base (HR CIUS example 5.2)",
-			is.Func("not PP", taxComboIsNotConsumptionTax),
-		),
 	)
 }
 

@@ -290,19 +290,6 @@ func TestInvoiceRules(t *testing.T) {
 			outsideVAT(inv)
 			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Rate: tax.RateGeneral}}
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-13"},
-		{"PP as a tax on a line", func(inv *bill.Invoice) {
-			inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, consumptionTax(num.MakePercentage(3, 2)))
-		}, "GOBL-HR-ERACUN-TAX-COMBO-05"},
-		{"PP as a tax on a document discount", func(inv *bill.Invoice) {
-			inv.Discounts = []*bill.Discount{{Amount: num.MakeAmount(500, 2), Taxes: tax.Set{
-				{Category: tax.CategoryVAT, Rate: tax.RateGeneral}, consumptionTax(num.MakePercentage(3, 2)),
-			}}}
-		}, "GOBL-HR-ERACUN-TAX-COMBO-05"},
-		{"PP as a tax on a document charge", func(inv *bill.Invoice) {
-			inv.Charges = []*bill.Charge{{Amount: num.MakeAmount(500, 2), Taxes: tax.Set{
-				{Category: tax.CategoryVAT, Rate: tax.RateGeneral}, consumptionTax(num.MakePercentage(3, 2)),
-			}}}
-		}, "GOBL-HR-ERACUN-TAX-COMBO-05"},
 		{"PP charge above 3%", func(inv *bill.Invoice) {
 			inv.Charges = []*bill.Charge{consumptionTaxCharge(num.MakePercentage(31, 3))}
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-41"},
@@ -314,6 +301,16 @@ func TestInvoiceRules(t *testing.T) {
 			c.Base = nil
 			inv.Charges = []*bill.Charge{c}
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-42"},
+		{"PP charge with a negative base", func(inv *bill.Invoice) {
+			c := consumptionTaxCharge(num.MakePercentage(3, 2))
+			c.Base = num.NewAmount(-10000, 2)
+			inv.Charges = []*bill.Charge{c}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-43"},
+		{"PP charge with a zero base", func(inv *bill.Invoice) {
+			c := consumptionTaxCharge(num.MakePercentage(3, 2))
+			c.Base = num.NewAmount(0, 2)
+			inv.Charges = []*bill.Charge{c}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-43"},
 		{"VATEX code the Tax Administration doesn't list", func(inv *bill.Invoice) {
 			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt,
 				Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "VATEX-EU-135-1"})}}
@@ -970,12 +967,6 @@ func TestEndpointNotDerivedBesideSchemeInbox(t *testing.T) {
 	require.NoError(t, inv.Calculate())
 	require.NoError(t, rules.Validate(inv))
 	assert.Empty(t, inv.Supplier.Endpoints)
-}
-
-// consumptionTax is the hr regime's consumption tax (PP) at a percent, as a
-// tax combo, which the addon refuses.
-func consumptionTax(p num.Percentage) *tax.Combo {
-	return &tax.Combo{Category: hr.TaxCategoryPP, Percent: &p}
 }
 
 // consumptionTaxCharge is the consumption tax (PP) at a percent of the

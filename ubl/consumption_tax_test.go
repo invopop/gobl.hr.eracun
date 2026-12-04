@@ -12,21 +12,10 @@ import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/currency"
 	"github.com/invopop/gobl/num"
-	"github.com/invopop/gobl/regimes/hr"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// pp is the hr regime's consumption tax (porez na potrošnju) at a percent,
-// such as "3%", as a tax combo, which the addon refuses.
-func pp(percent string) *tax.Combo {
-	p, err := num.PercentageFromString(percent)
-	if err != nil {
-		panic(err)
-	}
-	return &tax.Combo{Category: hr.TaxCategoryPP, Percent: &p}
-}
 
 // ppCharge is the consumption tax at a percent, such as "3%", of the drinks'
 // amount in cents, as the document level charge the eRačun carries it in.
@@ -77,9 +66,6 @@ func TestConsumptionTaxAsOfficialExample(t *testing.T) {
 	assert.Empty(t, c.Taxes)
 	assert.Equal(t, eracun.TaxLabelPP, c.Ext.Get(eracun.ExtKeyTaxCategory))
 	assert.Equal(t, "3%", c.Percent.String())
-	for _, l := range inv.Lines {
-		assert.Nil(t, l.Taxes.Get(hr.TaxCategoryPP), "no line has the PP tax")
-	}
 
 	out, err := goblubl.Export(env, goblubl.WithFormat(hrubl.FormatHRCIUS))
 	require.NoError(t, err)
@@ -107,7 +93,6 @@ func catering() *bill.Invoice {
 func TestConsumptionTaxRates(t *testing.T) {
 	inv, doc := exportInvoice(t, catering())
 	assert.Equal(t, "0.61", inv.Totals.Charge.String())
-	assert.Nil(t, inv.Totals.Taxes.Category(hr.TaxCategoryPP))
 
 	// One exempt charge per rate, as the issuer gave them.
 	require.Len(t, doc.AllowanceCharge, 2)

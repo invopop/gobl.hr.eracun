@@ -176,7 +176,10 @@ code `VATEX-EU-79-C`, and a charge its own `reason` as the text, without the
 HR tax category the official examples start that reason with
 (`#HR:PP#Porez na potrošnju` gives `Porez na potrošnju`). A line gets no
 text. That code shows in the VAT breakdown only on an invoice with no exempt
-supply; beside one, the exempt entry states the supply's ground.
+supply; beside one, the exempt entry states the supply's ground. Without
+one, amounts that share one HR tax category give the entry a text that names
+it, as the official examples do (`#HR:PP#Porez na potrošnju`), unless a VAT
+note gives one.
 
 Importing an eRačun keeps no reason text of its own: a received line or
 charge whose text differs from the one the export writes gets the export's
@@ -189,7 +192,9 @@ amount left out of the VAT base: a document level charge without taxes, with
 the HR tax category `PP`, as the HR CIUS carries it (example 5.2) and a
 received eRačun has it. Give the rate the municipality or city sets, up to 3%,
 as the charge's percent, and the amount of the drinks that carry it as its
-base, one charge per rate:
+base, one charge per rate. The base is more than zero, except on a corrective
+invoice: a storno has the negative amounts of the invoice it cancels, PP's
+base too.
 
 ```yaml
 charges:
@@ -205,12 +210,14 @@ the code `VATEX-EU-79-C`), joins its amount to the exempt entry of the VAT
 breakdown, and adds an entry out of the VAT scope (`O`) under the `LOC` scheme
 in the HR breakdown. Importing an eRačun gives the same charges back.
 
-The `hr` regime's tax category `PP` is refused on a line, charge or discount:
-the HR CIUS has no element that ties PP to the lines it is charged on, so a
-received eRačun could not be read back that way. A supplier not registered
-for VAT charges PP the same way as any other supplier. An invoice with
-amounts not subject to VAT (O) can't have PP: EN 16931 allows no exempt
-amount beside them (BR-O-11).
+The `hr` regime has no tax category `PP`: the HR CIUS has no element that
+ties PP to the lines it is charged on, so a received eRačun could not be read
+back that way. PP may also be a line of its own, like any amount left out of
+the VAT base (FAQ Izdavanje i primanje eRačuna, question 19), which a
+received eRačun can have; the charge is the shape of the official example.
+A supplier not registered for VAT charges PP the same way as any other
+supplier. An invoice with amounts not subject to VAT (O) can't have PP: EN
+16931 allows no exempt amount beside them (BR-O-11).
 
 Limits:
 
@@ -358,18 +365,17 @@ Tax Administration's schematron, which the tests run (see below).
 
 ### Dependencies not yet released
 
-> **Before tagging or merging**, remove the `replace` block in `go.mod`. It
-> pins gobl and gobl.ubl to unreleased branch commits, through their
-> pseudo-versions, so that CI can build the module until those branches are
-> released.
+> **Before tagging or merging**, remove the `replace` in `go.mod`. It pins
+> gobl.ubl to an unreleased branch commit, through its pseudo-version, so
+> that CI can build the module until that branch is released. gobl is
+> released: v0.513.0 has the `hr` regime, without a PP tax category.
 
 | Module | Waits for | Replaced by | Pin |
 | --- | --- | --- | --- |
-| `github.com/invopop/gobl` | a release with the `hr` regime ([invopop/gobl#724](https://github.com/invopop/gobl/pull/724), merged to `main`, not yet released) | `main` commit `b0bc8848`, the merge of #724 | the gobl release that includes it |
 | `github.com/invopop/gobl.ubl` | the `ExtensionContent` fix that keeps extension content as its source bytes and decodes it on demand ([invopop/gobl.ubl#183](https://github.com/invopop/gobl.ubl/pull/183), branch `extension-content-any`), then the generic fields the HR format uses (`SellerContact`, tax category `Name`), restacked on that fix ([invopop/gobl.ubl#179](https://github.com/invopop/gobl.ubl/pull/179), branch `eu3-18-hr-fields`) | branch commit `fc466d6`, the head of #179 (with #183 merged in) | the gobl.ubl release that includes both |
 
-To follow a newer commit of either branch, run for example
-`go mod edit -replace=github.com/invopop/gobl=github.com/invopop/gobl@<commit>`
+To follow a newer commit of the branch, run
+`go mod edit -replace=github.com/invopop/gobl.ubl=github.com/invopop/gobl.ubl@<commit>`
 then `go mod tidy`. To work against local checkouts instead, point the
 `replace` at their paths, and don't commit that.
 
