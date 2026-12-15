@@ -159,7 +159,6 @@ func newAddon() *tax.AddonDef {
 			},
 		},
 		Extensions:  extensions,
-		Stamps:      stamps,
 		Corrections: invoiceCorrectionDefinitions,
 	}
 }

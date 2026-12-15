@@ -7,7 +7,6 @@ import (
 
 	eracun "github.com/invopop/gobl.hr.eracun/addon"
 	"github.com/invopop/gobl/cbc"
-	"github.com/invopop/gobl/head"
 	"github.com/invopop/gobl/rules"
 	"github.com/invopop/gobl/schema"
 	"github.com/invopop/gobl/tax"
@@ -15,10 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The extension and stamp definitions follow GOBL's expectations of an addon
-// (gobl addons/README.md, "Extensions and stamps"): a name prefixed with the
-// issuer in every language and a usage with the addon key and, for an
-// extension, the schemas whose ext holds it.
+// The extension definitions follow GOBL's expectations of an addon (gobl
+// addons/README.md, "Extensions and stamps"): a name prefixed with the issuer
+// in every language and a usage with the addon key and the schemas whose ext
+// holds it.
 
 const issuerPrefix = "eRačun: "
 
@@ -42,20 +41,6 @@ func TestExtensionDefinitions(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestStampDefinitions(t *testing.T) {
-	ad := tax.AddonForKey(eracun.V1)
-	require.NotNil(t, ad)
-	keys := make([]cbc.Key, 0, len(ad.Stamps))
-	for _, sd := range ad.Stamps {
-		keys = append(keys, sd.Key)
-		t.Run(sd.Key.String(), func(t *testing.T) {
-			assertDefinition(t, sd)
-			assert.Same(t, sd, head.StampDefFor(sd.Key), "registered")
-		})
-	}
-	assert.ElementsMatch(t, []cbc.Key{eracun.StampCISID, eracun.StampCISDate}, keys)
 }
 
 func assertDefinition(t *testing.T, d *cbc.Definition) {
