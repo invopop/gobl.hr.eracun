@@ -72,15 +72,16 @@ func TestExamples(t *testing.T) {
 			xmlData, err := goblubl.Encode(out)
 			require.NoError(t, err)
 			xmlPath := filepath.Join("testdata", "hr", "out", name+".xml")
+			pretty := indentXML(t, xmlData)
 			if *updateOut {
-				require.NoError(t, os.WriteFile(xmlPath, xmlData, 0644))
+				require.NoError(t, os.WriteFile(xmlPath, pretty, 0644))
 			}
 			if *validate {
 				validateXML(t, pc, hrubl.FormatHRCIUS.VESID(inv), xmlData)
 			}
 			expected, err = os.ReadFile(xmlPath)
 			require.NoError(t, err)
-			assert.Equal(t, string(expected), string(xmlData), "Output should match the expected XML. Update with --update flag.")
+			assert.Equal(t, string(expected), string(pretty), "Output should match the expected XML. Update with --update flag.")
 		})
 	}
 }
