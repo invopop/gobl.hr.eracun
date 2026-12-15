@@ -372,7 +372,7 @@ Tax Administration's schematron, which the tests run (see below).
 
 | Module | Waits for | Replaced by | Pin |
 | --- | --- | --- | --- |
-| `github.com/invopop/gobl.ubl` | the `ExtensionContent` fix that keeps extension content as its source bytes and decodes it on demand ([invopop/gobl.ubl#183](https://github.com/invopop/gobl.ubl/pull/183), branch `extension-content-any`), then the generic fields the HR format uses (`SellerContact`, tax category `Name`), restacked on that fix ([invopop/gobl.ubl#179](https://github.com/invopop/gobl.ubl/pull/179), branch `eu3-18-hr-fields`) | branch commit `fc466d6`, the head of #179 (with #183 merged in) | the gobl.ubl release that includes both |
+| `github.com/invopop/gobl.ubl` | the `ExtensionContent` fix that keeps extension content as its source bytes and decodes it on demand ([invopop/gobl.ubl#183](https://github.com/invopop/gobl.ubl/pull/183), branch `extension-content-any`), then the generic fields the HR format uses (`SellerContact`, tax category `Name`), restacked on that fix ([invopop/gobl.ubl#179](https://github.com/invopop/gobl.ubl/pull/179), branch `eu3-18-hr-fields`) | branch commit `7996657`, the head of #179 (with #183 merged in) | the gobl.ubl release that includes both |
 
 To follow a newer commit of the branch, run
 `go mod edit -replace=github.com/invopop/gobl.ubl=github.com/invopop/gobl.ubl@<commit>`
