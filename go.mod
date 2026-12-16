@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/invopop/gobl v0.513.0
-	github.com/invopop/gobl.ubl v0.94.0
+	github.com/invopop/gobl.ubl v0.107.0
 	github.com/invopop/phorm v0.1.5
 	github.com/stretchr/testify v1.11.1
 )
@@ -31,9 +31,3 @@ require (
 	golang.org/x/text v0.38.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
-// UNRELEASED DEPENDENCY: remove before tagging or merging. This pins the
-// generic HR fields (gobl.ubl, branch commits) by commit. Pin it to a
-// released version once they are released; the README says what it waits
-// for.
-replace github.com/invopop/gobl.ubl => github.com/invopop/gobl.ubl v0.106.1-0.20261215134407-799665769e31
