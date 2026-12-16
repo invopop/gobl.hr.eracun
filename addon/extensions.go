@@ -1,6 +1,7 @@
 package eracun
 
 import (
+	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/i18n"
 	"github.com/invopop/gobl/pkg/here"
@@ -195,8 +196,12 @@ var extensions = []*cbc.Definition{
 	}, {
 		Key: ExtKeyResponseCode,
 		Name: i18n.String{
-			i18n.EN: "Response Code",
-			i18n.HR: "Kod odgovora",
+			i18n.EN: "eRačun: Response Code",
+			i18n.HR: "eRačun: Kod odgovora",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{bill.ShortSchemaStatusLine},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
