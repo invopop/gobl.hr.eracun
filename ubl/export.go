@@ -375,8 +375,7 @@ func exportHRFISK20Data(inv *bill.Invoice, out *goblubl.Invoice) error {
 	if data.HRObracunPDVPoNaplati == "" && data.HRTaxTotal == nil {
 		return nil
 	}
-	addHRFISK20Data(out, data)
-	return nil
+	return addHRFISK20Data(out, data)
 }
 
 func vatTotal(inv *bill.Invoice) *tax.CategoryTotal {

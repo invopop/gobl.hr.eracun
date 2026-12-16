@@ -135,15 +135,16 @@ func TestExportInvoice(t *testing.T) {
 	data, err := goblubl.Encode(out)
 	require.NoError(t, err)
 	outPath := filepath.Join("testdata", "convert", "invoice.xml")
+	pretty := indentXML(t, data)
 	if *updateOut {
-		require.NoError(t, os.WriteFile(outPath, data, 0644))
+		require.NoError(t, os.WriteFile(outPath, pretty, 0644))
 	}
 	if *validate {
 		validateXML(t, phormClient(t), hrubl.FormatHRCIUS.VESID(env.Extract()), data)
 	}
 	expected, err := os.ReadFile(outPath)
 	require.NoError(t, err)
-	assert.Equal(t, string(expected), string(data), "Output should match the expected XML. Update with --update flag.")
+	assert.Equal(t, string(expected), string(pretty), "Output should match the expected XML. Update with --update flag.")
 
 	t.Run("imports back", func(t *testing.T) {
 		in, err := goblubl.Decode(data)

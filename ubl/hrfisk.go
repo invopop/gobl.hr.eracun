@@ -61,9 +61,6 @@ type HRLegalMonetaryTotal struct {
 	OutOfScopeOfVATAmount goblubl.Amount `xml:"hrextac:OutOfScopeOfVATAmount"`
 }
 
-// hrFISK20DataName is the name of the HR extension data element.
-var hrFISK20DataName = xml.Name{Space: NamespaceHRExtension, Local: "HRFISK20Data"}
-
 // hrNamespaces maps the prefixes of the HR extension types' xml tags to their
 // namespaces.
 var hrNamespaces = map[string]string{
@@ -73,9 +70,14 @@ var hrNamespaces = map[string]string{
 
 // addHRFISK20Data adds the HR extension data to the invoice as its own UBL
 // extension, with no ExtensionURI, as the HR specification defines none.
-func addHRFISK20Data(out *goblubl.Invoice, data *HRFISK20Data) {
+func addHRFISK20Data(out *goblubl.Invoice, data *HRFISK20Data) error {
 	data.Namespace = NamespaceHRExtension
-	out.AddExtension(goblubl.NewExtension("", data))
+	ec, err := goblubl.NewExtensionContent(data)
+	if err != nil {
+		return fmt.Errorf("encoding the HR extension data: %w", err)
+	}
+	out.AddExtension(&goblubl.Extension{ExtensionContent: ec})
+	return nil
 }
 
 // FindHRFISK20Data returns the HR extension data of the invoice, or nil when
@@ -89,16 +91,15 @@ func FindHRFISK20Data(in *goblubl.Invoice) (*HRFISK20Data, error) {
 		return nil, nil
 	}
 	for _, ext := range in.Extensions.Extension {
-		data, err := goblubl.DecodeExtension[HRFISK20Data](ext.ExtensionContent, hrNamespaces)
-		if errors.Is(err, goblubl.ErrNoExtensionContent) {
+		data := new(HRFISK20Data)
+		err := ext.ExtensionContent.Decode(data, hrNamespaces)
+		if errors.Is(err, goblubl.ErrNoExtensionContent) || errors.Is(err, goblubl.ErrOtherElement) {
 			continue
 		}
 		if err != nil {
 			return nil, fmt.Errorf("decoding extension content: %w", err)
 		}
-		if data.XMLName == hrFISK20DataName {
-			return data, nil
-		}
+		return data, nil
 	}
 	return nil, nil
 }

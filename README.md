@@ -363,25 +363,12 @@ Tax Administration's schematron, which the tests run (see below).
 
 ## Development
 
-### Dependencies not yet released
+### Releases
 
-> **Before tagging or merging**, remove the `replace` in `go.mod`. It pins
-> gobl.ubl to an unreleased branch commit, through its pseudo-version, so
-> that CI can build the module until that branch is released. gobl is
-> released: v0.513.0 has the `hr` regime, without a PP tax category.
-
-| Module | Waits for | Replaced by | Pin |
-| --- | --- | --- | --- |
-| `github.com/invopop/gobl.ubl` | the `ExtensionContent` fix that keeps extension content as its source bytes and decodes it on demand ([invopop/gobl.ubl#183](https://github.com/invopop/gobl.ubl/pull/183), branch `extension-content-any`), then the generic fields the HR format uses (`SellerContact`, tax category `Name`), restacked on that fix ([invopop/gobl.ubl#179](https://github.com/invopop/gobl.ubl/pull/179), branch `eu3-18-hr-fields`) | branch commit `fc466d6`, the head of #179 (with #183 merged in) | the gobl.ubl release that includes both |
-
-To follow a newer commit of the branch, run
-`go mod edit -replace=github.com/invopop/gobl.ubl=github.com/invopop/gobl.ubl@<commit>`
-then `go mod tidy`. To work against local checkouts instead, point the
-`replace` at their paths, and don't commit that.
-
-Add the `release.yaml` workflow of the other GOBL modules at the same time:
-it tags every push to `main`, and a tag made while the `replace` block is in
-place cannot be built by any consumer.
+The `release.yaml` workflow, the same as in the other GOBL modules, tags every
+push to `main` with the next patch version and creates its GitHub Release.
+Keep `go.mod` free of `replace` directives: no consumer can build a tag that
+has one.
 
 ### Tests
 

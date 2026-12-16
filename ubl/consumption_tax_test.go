@@ -73,7 +73,7 @@ func TestConsumptionTaxAsOfficialExample(t *testing.T) {
 	require.NoError(t, err)
 	want, err := os.ReadFile(filepath.Join("testdata", "hr", "out", name+".xml"))
 	require.NoError(t, err)
-	assert.Equal(t, string(want), string(got))
+	assert.Equal(t, string(want), string(indentXML(t, got)))
 }
 
 // catering is an invoice for a beer and a wine, with the consumption tax on

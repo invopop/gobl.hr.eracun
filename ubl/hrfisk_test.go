@@ -84,7 +84,7 @@ func TestFindHRFISK20Data(t *testing.T) {
 	t.Run("malformed content is an error", func(t *testing.T) {
 		in := new(goblubl.Invoice)
 		in.AddExtension(&goblubl.Extension{
-			ExtensionContent: &goblubl.ExtensionContent{Inner: []byte("<hrextac:HRFISK20Data>")},
+			ExtensionContent: &goblubl.ExtensionContent{XML: []byte("<hrextac:HRFISK20Data>")},
 		})
 		_, err := hrubl.FindHRFISK20Data(in)
 		assert.ErrorContains(t, err, "decoding extension content")
