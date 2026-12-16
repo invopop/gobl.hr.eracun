@@ -748,6 +748,116 @@ func TestStatusOtherResponses(t *testing.T) {
 	})
 }
 
+// TestStatusRejectionReasonKey checks that a rejection reason has the key
+// other, the only one the HR application response can carry next to its N,
+// U or O code.
+func TestStatusRejectionReasonKey(t *testing.T) {
+	t.Run("set when empty", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Reasons[0].Key = cbc.KeyEmpty
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, bill.ReasonKeyOther, st.Lines[0].Reasons[0].Key)
+		require.NoError(t, rules.Validate(st))
+	})
+	t.Run("another key refused", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Reasons[0].Key = bill.ReasonKeyPrices
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, bill.ReasonKeyPrices, st.Lines[0].Reasons[0].Key)
+		assertFault(t, st, "GOBL-HR-ERACUN-BILL-REASON-02")
+	})
+}
+
+// TestStatusResponseCode checks the response code kept on a status line: set
+// from the key when missing, kept when given, and refused when it contradicts
+// the key or isn't a code of the HR application response.
+func TestStatusResponseCode(t *testing.T) {
+	codes := []struct {
+		key  cbc.Key
+		code cbc.Code
+	}{
+		{bill.StatusLineAcknowledged, eracun.ResponseCodeAB},
+		{bill.StatusLineProcessing, eracun.ResponseCodeIP},
+		{bill.StatusLineQuerying, eracun.ResponseCodeUQ},
+		{bill.StatusLineRejected, eracun.ResponseCodeRE},
+		{bill.StatusLineAccepted, eracun.ResponseCodeAP},
+		{bill.StatusLinePaid, eracun.ResponseCodePD},
+	}
+	// response gives a status with the key, and the rejection's description
+	// and reason only on a rejection.
+	response := func(key cbc.Key) *bill.Status {
+		st := testStatus()
+		st.Lines[0].Key = key
+		if key != bill.StatusLineRejected {
+			st.Lines[0].Description = ""
+			st.Lines[0].Reasons = nil
+		}
+		return st
+	}
+	for _, tt := range codes {
+		t.Run("set from "+tt.key.String(), func(t *testing.T) {
+			st := response(tt.key)
+			require.NoError(t, st.Calculate())
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(eracun.ExtKeyResponseCode))
+			require.NoError(t, rules.Validate(st))
+		})
+	}
+
+	t.Run("conditional acceptance kept", func(t *testing.T) {
+		st := response(bill.StatusLineAccepted)
+		st.Lines[0].Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: eracun.ResponseCodeCA})
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, eracun.ResponseCodeCA, st.Lines[0].Ext.Get(eracun.ExtKeyResponseCode))
+		require.NoError(t, rules.Validate(st))
+	})
+
+	for _, tt := range []struct {
+		key  cbc.Key
+		code cbc.Code
+	}{
+		{bill.StatusLineRejected, eracun.ResponseCodeAP},
+		{bill.StatusLineRejected, eracun.ResponseCodeCA},
+		{bill.StatusLineAccepted, eracun.ResponseCodeRE},
+		{bill.StatusLineAcknowledged, eracun.ResponseCodePD},
+	} {
+		t.Run(tt.key.String()+" with "+tt.code.String(), func(t *testing.T) {
+			st := response(tt.key)
+			st.Lines[0].Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: tt.code})
+			require.NoError(t, st.Calculate())
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(eracun.ExtKeyResponseCode))
+			assertFault(t, st, "GOBL-HR-ERACUN-BILL-STATUS-20")
+		})
+	}
+
+	t.Run("unknown code", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: "XX"})
+		require.NoError(t, st.Calculate())
+		assertFault(t, st, "GOBL-HR-ERACUN-BILL-STATUS-19")
+		assert.False(t, rules.Validate(st).HasCode("GOBL-HR-ERACUN-BILL-STATUS-20"),
+			"an unknown code is refused as unknown, not as contradicting the key")
+	})
+}
+
+// TestStatusLineKeyFor checks the key each response code means, as the UBL
+// import reads it.
+func TestStatusLineKeyFor(t *testing.T) {
+	assert.Equal(t, bill.StatusLineAccepted, eracun.StatusLineKeyFor(eracun.ResponseCodeCA))
+	assert.Equal(t, bill.StatusLineAccepted, eracun.StatusLineKeyFor(eracun.ResponseCodeAP))
+	assert.Equal(t, bill.StatusLineRejected, eracun.StatusLineKeyFor(eracun.ResponseCodeRE))
+	assert.Empty(t, eracun.StatusLineKeyFor("XX"))
+}
+
+// TestResponseCodeOfLine checks the code a status line is sent with: its
+// extension, or its key's code on a line the addon didn't normalize.
+func TestResponseCodeOfLine(t *testing.T) {
+	line := &bill.StatusLine{Key: bill.StatusLineAccepted}
+	assert.Equal(t, eracun.ResponseCodeAP, eracun.ResponseCode(line))
+	line.Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: eracun.ResponseCodeCA})
+	assert.Equal(t, eracun.ResponseCodeCA, eracun.ResponseCode(line))
+	assert.Empty(t, eracun.ResponseCode(&bill.StatusLine{Key: bill.StatusLineError}))
+}
+
 // nowInCroatia gives the current date and time in Croatia, as the issue time
 // normalizer sees it.
 func nowInCroatia() cal.DateTime {

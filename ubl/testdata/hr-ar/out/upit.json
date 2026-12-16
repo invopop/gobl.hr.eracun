@@ -42,7 +42,10 @@
 				{
 					"key": "references"
 				}
-			]
+			],
+			"ext": {
+				"hr-eracun-response-code": "UQ"
+			}
 		}
 	]
 }

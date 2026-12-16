@@ -44,6 +44,8 @@ func init() {
 	norm.RegisterWithGuard(is.InContext(tax.AddonIn(V1)),
 		norm.For(normalizeInvoice),
 		norm.For(normalizeStatus),
+		norm.For(normalizeStatusLine),
+		norm.For(normalizeReason),
 		norm.For(normalizeTaxCombo),
 	)
 }
@@ -118,11 +120,17 @@ func newAddon() *tax.AddonDef {
 				Statuses are application responses the buyer sends the supplier,
 				each with one line about one invoice. A rejection needs a
 				description and one reason with an N, U or O rejection reason code,
-				and nothing else. The other Peppol invoice response keys (accepted,
-				acknowledged, processing, querying and paid) are sent only by
-				agreement with the supplier, with an optional description and at
-				most one Peppol status reason or action, which has no text of its
-				own.
+				and nothing else. That reason's key is other, the only one the
+				response can carry, and is set when left empty. The other Peppol
+				invoice response keys (accepted, acknowledged, processing, querying
+				and paid) are sent only by agreement with the supplier, with an
+				optional description and at most one Peppol status reason or action,
+				which has no text of its own.
+
+				The line keeps the response code it is sent or was received with in
+				hr-eracun-response-code. A line without one is given the code of its
+				key, AP for an acceptance; an acceptance under conditions keeps CA.
+				A code that contradicts the key is refused.
 			`),
 		},
 		Sources: []*cbc.Source{
