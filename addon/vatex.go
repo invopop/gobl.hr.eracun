@@ -4,7 +4,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/invopop/gobl/addons/eu/en16931"
+	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/catalogues/cef"
+	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/i18n"
 	"github.com/invopop/gobl/tax"
@@ -61,4 +64,67 @@ func TaxLabelName(label cbc.Code) string {
 		}
 	}
 	return ""
+}
+
+// upperVATEX writes the VATEX code of these extensions in upper case, as the
+// code list does, so that a VAT note applies to the combos with its code.
+func upperVATEX(ext tax.Extensions) tax.Extensions {
+	if code := ext.Get(cef.ExtKeyVATEX); code != cbc.CodeEmpty {
+		return ext.Set(cef.ExtKeyVATEX, cbc.Code(strings.ToUpper(code.String())))
+	}
+	return ext
+}
+
+// normalizeTaxNote writes the VATEX code of a tax note in upper case.
+func normalizeTaxNote(n *tax.Note) {
+	if n == nil {
+		return
+	}
+	n.Ext = upperVATEX(n.Ext)
+}
+
+// exemptionReasonCategories are the VAT categories whose lines and charges
+// state an exemption reason, as a code or a text (HR-BR-36, HR-BR-13).
+var exemptionReasonCategories = []cbc.Code{en16931.TaxCategoryExempt, en16931.TaxCategoryOutsideScope}
+
+// invoiceStatesExemptionReasons checks that each E or O VAT combo of a line or
+// charge has a VATEX code or a VAT note that applies to it.
+func invoiceStatesExemptionReasons(val any) bool {
+	inv, ok := val.(*bill.Invoice)
+	if !ok || inv == nil {
+		return true
+	}
+	sets := make([]tax.Set, 0, len(inv.Lines)+len(inv.Charges))
+	for _, l := range inv.Lines {
+		if l != nil {
+			sets = append(sets, l.Taxes)
+		}
+	}
+	for _, c := range inv.Charges {
+		if c != nil {
+			sets = append(sets, c.Taxes)
+		}
+	}
+	for _, ts := range sets {
+		tc := ts.Get(tax.CategoryVAT)
+		if tc != nil && tc.Ext.Get(untdid.ExtKeyTaxCategory).In(exemptionReasonCategories...) && !tc.Ext.Has(cef.ExtKeyVATEX) && !hasNoteFor(inv, tc.Ext) {
+			return false
+		}
+	}
+	return true
+}
+
+// hasNoteFor says whether a VAT note applies to a combo with these extensions:
+// one with its UNTDID tax category whose other extensions it also has, the
+// match gobl.ubl's FindTaxNote makes for the reason text.
+func hasNoteFor(inv *bill.Invoice, ext tax.Extensions) bool {
+	if inv.Tax == nil {
+		return false
+	}
+	for _, n := range inv.Tax.Notes {
+		if n != nil && n.Category == tax.CategoryVAT && n.Ext.Get(untdid.ExtKeyTaxCategory) != cbc.CodeEmpty && ext.Contains(n.Ext) {
+			return true
+		}
+	}
+	return false
 }

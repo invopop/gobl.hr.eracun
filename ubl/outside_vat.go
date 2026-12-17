@@ -8,6 +8,7 @@ import (
 	goblubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/addons/eu/en16931"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/catalogues/cef"
 	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/num"
@@ -162,10 +163,10 @@ func outsideVATReason(label cbc.Code) string {
 	return "#" + taxCategoryPrefix + label.String() + "#" + eracun.TaxLabelName(label)
 }
 
-// exemptNote provides the invoice's VAT note for exempt amounts, if it has
-// one.
+// exemptNote provides the invoice's VAT note for the amounts left out of the
+// VAT base, exempt with the pass-through code, if it has one.
 func exemptNote(inv *bill.Invoice) *tax.Note {
-	return taxNote(inv, tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: en16931.TaxCategoryExempt}))
+	return taxNote(inv, tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: en16931.TaxCategoryExempt, cef.ExtKeyVATEX: vatexOutsideVAT}))
 }
 
 // importAmountsOutsideVAT reads the lines and document level charges that an
@@ -214,6 +215,26 @@ func importAmountsOutsideVAT(in *goblubl.Invoice, inv *bill.Invoice, lines []gob
 			return
 		}
 	})
+	if inv.Tax != nil && !statesOutsideVATReason(in) {
+		// The reasons of these amounts are their own, not a note's.
+		inv.Tax.Notes = slices.DeleteFunc(inv.Tax.Notes, func(n *tax.Note) bool {
+			return n != nil && n.Ext.Get(cef.ExtKeyVATEX) == vatexOutsideVAT
+		})
+	}
+}
+
+// statesOutsideVATReason says whether the VAT breakdown states a reason text
+// with the code of the amounts left out of the VAT base.
+func statesOutsideVATReason(in *goblubl.Invoice) bool {
+	for _, tt := range in.TaxTotal {
+		for _, st := range tt.TaxSubtotal {
+			tc := st.TaxCategory
+			if tc.TaxExemptionReasonCode != nil && *tc.TaxExemptionReasonCode == vatexOutsideVAT && tc.TaxExemptionReason != nil && *tc.TaxExemptionReason != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // outsideVATLabel reads the HR tax category of an amount left out of the VAT

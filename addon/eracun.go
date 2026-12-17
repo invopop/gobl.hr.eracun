@@ -45,6 +45,7 @@ func init() {
 		norm.For(normalizeInvoice),
 		norm.For(normalizeStatus),
 		norm.For(normalizeTaxCombo),
+		norm.For(normalizeTaxNote),
 	)
 }
 

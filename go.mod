@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/invopop/gobl v0.513.0
-	github.com/invopop/gobl.ubl v0.107.0
+	github.com/invopop/gobl.ubl v0.107.1-0.20261217202444-77fbe445c91a
 	github.com/invopop/phorm v0.1.5
 	github.com/stretchr/testify v1.11.1
 )

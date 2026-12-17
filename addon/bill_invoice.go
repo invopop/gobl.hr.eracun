@@ -406,6 +406,11 @@ func billInvoiceRules() *rules.Set {
 				),
 			),
 		),
+		// The export finds a line or charge's reason text as gobl.ubl does:
+		// a note with its VATEX code, or with none.
+		rules.Assert("44", "line or charge with exempt (E) or not subject (O) VAT requires an exemption reason: a cef-vatex code on its VAT combo, or a VAT note with its key and either no cef-vatex code or the same one (HR-BR-36, HR-BR-13)",
+			is.Func("states exemption reasons", invoiceStatesExemptionReasons),
+		),
 	)
 }
 

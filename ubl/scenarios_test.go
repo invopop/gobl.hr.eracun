@@ -131,6 +131,33 @@ var scenarios = []scenario{
 	{name: "exempt with a VATEX code the Tax Administration doesn't list", edit: func(inv *bill.Invoice) {
 		inv.Lines[0].Taxes = tax.Set{vatex("VATEX-EU-135-1")}
 	}, fault: "GOBL-HR-ERACUN-TAX-COMBO-04"},
+	// Each line, charge and HR breakdown row states the note with its own
+	// VATEX code; the one exempt entry states the first ground.
+	{name: "two exempt reasons, each with a VATEX code and a note", edit: twoExemptReasons,
+		check: checks(lineReason(0, reasonMedical), lineReason(1, reasonEducation),
+			chargeReason(0, reasonMedical), chargeReason(1, reasonEducation),
+			exemptRow("155.00", "VATEX-EU-132-1B", reasonMedical), hrExemptReasons(reasonMedical, reasonEducation))},
+	{name: "exempt line without a code beside notes with codes", edit: func(inv *bill.Invoice) {
+		twoExemptReasons(inv)
+		inv.Lines[1].Taxes = tax.Set{vat(tax.KeyExempt, "")}
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-44", rule: "HR-BR-36"},
+	{name: "exempt charge without a code beside notes with codes", edit: func(inv *bill.Invoice) {
+		twoExemptReasons(inv)
+		inv.Charges[0].Taxes = tax.Set{vat(tax.KeyExempt, "")}
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-44", rule: "HR-BR-13"},
+	{name: "exempt line with a lower case code and a note with it", edit: func(inv *bill.Invoice) {
+		inv.Lines[0].Taxes = tax.Set{vatex("vatex-eu-132-1b")}
+		addCodedNote(inv, "VATEX-EU-132-1B", reasonMedical)
+	}, check: checks(lineCode(0, "VATEX-EU-132-1B"), lineReason(0, reasonMedical))},
+	{name: "exempt line with a code and a note with it in lower case", edit: func(inv *bill.Invoice) {
+		inv.Lines[0].Taxes = tax.Set{vatex("VATEX-EU-132-1B")}
+		addCodedNote(inv, "vatex-eu-132-1b", reasonMedical)
+	}, check: lineReason(0, reasonMedical)},
+	{name: "exempt line without a code beside a note without one", edit: func(inv *bill.Invoice) {
+		twoExemptReasons(inv)
+		inv.Lines[1].Taxes = tax.Set{vat(tax.KeyExempt, "")}
+		addNote(inv, tax.KeyExempt, "Oslobođeno PDV-a")
+	}, check: lineReason(1, "Oslobođeno PDV-a")},
 	{name: "reverse charge", edit: func(inv *bill.Invoice) {
 		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyReverseCharge, "")}
 		addNote(inv, tax.KeyReverseCharge, "Prijenos porezne obveze čl. 75. st. 3. Zakona o PDV-u")
@@ -164,6 +191,13 @@ var scenarios = []scenario{
 	{name: "fee as a charge without a label", edit: func(inv *bill.Invoice) {
 		inv.Charges = []*bill.Charge{{Reason: "Turistička pristojba", Amount: num.MakeAmount(1000, 2)}}
 	}, check: checks(chargeLabel(0, "HR:N"), chargeReason(0, "Turistička pristojba"), exemptRow("10.00", "VATEX-EU-79-C", "#HR:N#Neoporeziva naknada"))},
+	// A note with the pass-through code gives the entry its text; a note
+	// with another code doesn't.
+	{name: "fee with a note for the pass-through code", edit: func(inv *bill.Invoice) {
+		inv.Charges = []*bill.Charge{{Reason: "Turistička pristojba", Amount: num.MakeAmount(1000, 2)}}
+		addCodedNote(inv, "VATEX-EU-132-1B", reasonMedical)
+		addCodedNote(inv, "VATEX-EU-79-C", "Neoporezivo, čl. 33. st. 6. Zakona o PDV-u")
+	}, check: exemptRow("10.00", "VATEX-EU-79-C", "Neoporezivo, čl. 33. st. 6. Zakona o PDV-u")},
 	{name: "tourist tax as a line of its own", edit: func(inv *bill.Invoice) {
 		l := lineOutsideVAT("Boravišna pristojba", 133, eracun.TaxLabelN)
 		l.Quantity = num.MakeAmount(4, 0)
@@ -756,6 +790,54 @@ func lineOutsideVAT(name string, cents int64, label cbc.Code) *bill.Line {
 
 func addNote(inv *bill.Invoice, key cbc.Key, text string) {
 	inv.Tax.Notes = append(inv.Tax.Notes, &tax.Note{Category: tax.CategoryVAT, Key: key, Text: text})
+}
+
+const (
+	reasonMedical   = "Oslobođeno PDV-a: zdravstvena zaštita, čl. 39. Zakona o PDV-u"
+	reasonEducation = "Oslobođeno PDV-a: obrazovanje, čl. 39. Zakona o PDV-u"
+)
+
+// twoExemptReasons makes the invoice an exempt supply on two grounds, each
+// with its VATEX code and a note with that code.
+func twoExemptReasons(inv *bill.Invoice) {
+	inv.Lines = []*bill.Line{line("Pregled", 10000, vatex("VATEX-EU-132-1B")), line("Tečaj", 5000, vatex("VATEX-EU-132-1I"))}
+	inv.Charges = []*bill.Charge{{Reason: "Dostava", Amount: num.MakeAmount(1000, 2), Taxes: tax.Set{vatex("VATEX-EU-132-1B")}}}
+	inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(500, 2), Taxes: tax.Set{vatex("VATEX-EU-132-1I")}}}
+	addCodedNote(inv, "VATEX-EU-132-1B", reasonMedical)
+	addCodedNote(inv, "VATEX-EU-132-1I", reasonEducation)
+}
+
+// addCodedNote adds an exempt VAT note with a VATEX code.
+func addCodedNote(inv *bill.Invoice, code cbc.Code, text string) {
+	inv.Tax.Notes = append(inv.Tax.Notes, &tax.Note{Category: tax.CategoryVAT, Key: tax.KeyExempt, Text: text,
+		Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: code})})
+}
+
+// hrExemptReasons checks the exemption reasons of the exempt rows of the HR
+// VAT breakdown (HR-BG-2), in order.
+func hrExemptReasons(want ...string) func(*goblubl.Invoice) []string {
+	return func(doc *goblubl.Invoice) []string {
+		if got := hrExemptTexts(doc); !slices.Equal(got, want) {
+			return []string{fmt.Sprintf("the HR exempt rows state %q, want %q", got, want)}
+		}
+		return nil
+	}
+}
+
+// hrExemptTexts provides the exemption reasons of the exempt rows of the HR
+// VAT breakdown, in order.
+func hrExemptTexts(doc *goblubl.Invoice) []string {
+	data, err := hrubl.FindHRFISK20Data(doc)
+	if err != nil || data == nil || data.HRTaxTotal == nil {
+		return []string{fmt.Sprintf("no HR VAT breakdown: %v", err)}
+	}
+	var got []string
+	for _, st := range data.HRTaxTotal.HRTaxSubtotals {
+		if st.HRTaxCategory.ID == "E" {
+			got = append(got, st.HRTaxCategory.TaxExemptionReason)
+		}
+	}
+	return got
 }
 
 // lineLabel checks the HR-TB-2 label written on a line's tax category.

@@ -5,7 +5,6 @@ import (
 	goblubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/addons/eu/en16931"
 	"github.com/invopop/gobl/bill"
-	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/tax"
 )
@@ -84,20 +83,13 @@ func exemptionReason(inv *bill.Invoice, ext tax.Extensions) (string, bool) {
 	return "", false
 }
 
-// taxNote provides the VAT note with the exemption reason of the EN 16931
-// tax category, the way gobl.ubl finds it for the tax breakdown. GOBL has one
-// note per category, so every exempt line and charge shares one reason text.
+// taxNote provides the VAT note that applies to a VAT combo or rate with these
+// extensions, as gobl.ubl finds it for the tax breakdown.
 func taxNote(inv *bill.Invoice, ext tax.Extensions) *tax.Note {
-	cat := ext.Get(untdid.ExtKeyTaxCategory)
-	if inv.Tax == nil || cat == cbc.CodeEmpty {
+	if inv.Tax == nil {
 		return nil
 	}
-	for _, n := range inv.Tax.Notes {
-		if n != nil && n.Category == tax.CategoryVAT && n.Ext.Get(untdid.ExtKeyTaxCategory) == cat {
-			return n
-		}
-	}
-	return nil
+	return goblubl.FindTaxNote(inv.Tax.Notes, tax.CategoryVAT, ext)
 }
 
 // setTaxExt sets a tax extension of the invoice, giving it a tax object if
