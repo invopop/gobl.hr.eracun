@@ -4,7 +4,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/invopop/gobl/addons/eu/en16931"
+	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/catalogues/cef"
+	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/i18n"
 	"github.com/invopop/gobl/tax"
@@ -61,4 +64,77 @@ func TaxLabelName(label cbc.Code) string {
 		}
 	}
 	return ""
+}
+
+// upperVATEX writes the VATEX code of these extensions in upper case, as the
+// code list does, so that a VAT note applies to the combos with its code.
+func upperVATEX(ext tax.Extensions) tax.Extensions {
+	if code := ext.Get(cef.ExtKeyVATEX); code != cbc.CodeEmpty {
+		return ext.Set(cef.ExtKeyVATEX, cbc.Code(strings.ToUpper(code.String())))
+	}
+	return ext
+}
+
+// normalizeTaxNote writes the VATEX code of a tax note in upper case.
+func normalizeTaxNote(n *tax.Note) {
+	if n == nil {
+		return
+	}
+	n.Ext = upperVATEX(n.Ext)
+}
+
+// ReasonRequiredCategories are the EN 16931 VAT categories whose lines and
+// document level charges state an exemption reason, as a code or a text
+// (HR-BR-13, HR-BR-36).
+var ReasonRequiredCategories = []cbc.Code{en16931.TaxCategoryExempt, en16931.TaxCategoryOutsideScope}
+
+// invoiceStatesExemptionReasons checks that each E or O VAT combo of a line or
+// charge has a VATEX code or a VAT note that applies to it.
+func invoiceStatesExemptionReasons(val any) bool {
+	inv, ok := val.(*bill.Invoice)
+	if !ok || inv == nil {
+		return true
+	}
+	sets := make([]tax.Set, 0, len(inv.Lines)+len(inv.Charges))
+	for _, l := range inv.Lines {
+		if l != nil {
+			sets = append(sets, l.Taxes)
+		}
+	}
+	for _, c := range inv.Charges {
+		if c != nil {
+			sets = append(sets, c.Taxes)
+		}
+	}
+	for _, ts := range sets {
+		tc := ts.Get(tax.CategoryVAT)
+		if tc != nil && tc.Ext.Get(untdid.ExtKeyTaxCategory).In(ReasonRequiredCategories...) && !tc.Ext.Has(cef.ExtKeyVATEX) && TaxNote(inv, tc.Ext) == nil {
+			return false
+		}
+	}
+	return true
+}
+
+// TaxNote provides the VAT note for a VAT combo with these extensions: one
+// with its UNTDID tax category and either no VATEX code or the combo's. A note
+// with the code wins over one without; other extensions don't count.
+func TaxNote(inv *bill.Invoice, ext tax.Extensions) *tax.Note {
+	cat, code := ext.Get(untdid.ExtKeyTaxCategory), ext.Get(cef.ExtKeyVATEX)
+	if inv.Tax == nil || cat == cbc.CodeEmpty {
+		return nil
+	}
+	var found *tax.Note
+	for _, n := range inv.Tax.Notes {
+		if n == nil || n.Category != tax.CategoryVAT || n.Ext.Get(untdid.ExtKeyTaxCategory) != cat {
+			continue
+		}
+		nc := n.Ext.Get(cef.ExtKeyVATEX)
+		if nc != cbc.CodeEmpty && nc == code {
+			return n
+		}
+		if nc == cbc.CodeEmpty && found == nil {
+			found = n
+		}
+	}
+	return found
 }

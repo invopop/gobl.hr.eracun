@@ -47,6 +47,7 @@ func exportHR(_ *goblubl.Format, env *gobl.Envelope, doc goblubl.Document) error
 		return err
 	}
 	exportChargeTaxCategories(inv, out)
+	exportTaxSubtotalReasons(inv, out)
 	if err := exportAmountsOutsideVAT(inv, out); err != nil {
 		return err
 	}
@@ -320,7 +321,7 @@ func exportLineTaxCategories(inv *bill.Invoice, out *goblubl.Invoice) error {
 		}
 		ctc := lines[i].Item.ClassifiedTaxCategory
 		ctc.Name = taxCategoryName(tc.Ext)
-		if tc.Ext.Get(untdid.ExtKeyTaxCategory).In(reasonRequiredCategories...) {
+		if tc.Ext.Get(untdid.ExtKeyTaxCategory).In(eracun.ReasonRequiredCategories...) {
 			if v := tc.Ext.Get(cef.ExtKeyVATEX).String(); v != "" {
 				ctc.TaxExemptionReasonCode = &v
 			}
@@ -333,7 +334,8 @@ func exportLineTaxCategories(inv *bill.Invoice, out *goblubl.Invoice) error {
 }
 
 // exportChargeTaxCategories names the tax category of each document level
-// charge and allowance with VAT (HR-BR-11).
+// charge and allowance with VAT (HR-BR-11), with the reason text of the VAT
+// note for its combo, where gobl.ubl matches the category alone.
 func exportChargeTaxCategories(inv *bill.Invoice, out *goblubl.Invoice) {
 	documentCharges(out, inv, func(ac *goblubl.AllowanceCharge, c documentCharge) {
 		tc := c.taxes.Get(tax.CategoryVAT)
@@ -345,6 +347,10 @@ func exportChargeTaxCategories(inv *bill.Invoice, out *goblubl.Invoice) {
 				continue
 			}
 			cat.Name = taxCategoryName(tc.Ext)
+			cat.TaxExemptionReason = nil
+			if r, ok := exemptionReason(inv, tc.Ext); ok {
+				cat.TaxExemptionReason = &r
+			}
 		}
 	})
 }
@@ -449,7 +455,7 @@ func hrTotals(inv *bill.Invoice, vat *tax.CategoryTotal, outside []outsideVATAmo
 				cat.Percent = r.Percent.StringWithoutSymbol()
 			}
 			if cat.ID == en16931.TaxCategoryExempt.String() {
-				if n := taxNote(inv, r.Ext); n != nil {
+				if n := eracun.TaxNote(inv, r.Ext); n != nil {
 					cat.TaxExemptionReason = n.Text
 				}
 			}

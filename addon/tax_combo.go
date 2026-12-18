@@ -38,6 +38,7 @@ func normalizeTaxCombo(tc *tax.Combo) {
 	if tc == nil || tc.Category != tax.CategoryVAT {
 		return
 	}
+	tc.Ext = upperVATEX(tc.Ext)
 	if tc.Ext.Get(ExtKeyTaxCategory).In(PassThroughTaxLabels...) {
 		return
 	}
