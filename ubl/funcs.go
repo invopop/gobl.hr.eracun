@@ -2,17 +2,12 @@ package ubl
 
 import (
 	"github.com/invopop/gobl"
+	eracun "github.com/invopop/gobl.hr.eracun/addon"
 	goblubl "github.com/invopop/gobl.ubl"
-	"github.com/invopop/gobl/addons/eu/en16931"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/tax"
 )
-
-// reasonRequiredCategories are the EN 16931 VAT categories whose lines and
-// document level charges must carry an exemption reason in the HR CIUS
-// (HR-BR-13, HR-BR-36): the export writes exemptionReason for them.
-var reasonRequiredCategories = []cbc.Code{en16931.TaxCategoryExempt, en16931.TaxCategoryOutsideScope}
 
 // invoices provides the GOBL and UBL invoices of an export or import, if
 // both are invoices.
@@ -75,21 +70,12 @@ func documentCharges(doc *goblubl.Invoice, inv *bill.Invoice, fn func(ac *goblub
 
 // exemptionReason provides the exemption reason text the export writes for
 // a line or a document level charge or allowance with these VAT extensions:
-// the text of the VAT note for its category.
+// the text of the VAT note that applies to it.
 func exemptionReason(inv *bill.Invoice, ext tax.Extensions) (string, bool) {
-	if n := taxNote(inv, ext); n != nil {
+	if n := eracun.TaxNote(inv, ext); n != nil {
 		return n.Text, true
 	}
 	return "", false
-}
-
-// taxNote provides the VAT note that applies to a VAT combo or rate with these
-// extensions, as gobl.ubl finds it for the tax breakdown.
-func taxNote(inv *bill.Invoice, ext tax.Extensions) *tax.Note {
-	if inv.Tax == nil {
-		return nil
-	}
-	return goblubl.FindTaxNote(inv.Tax.Notes, tax.CategoryVAT, ext)
 }
 
 // setTaxExt sets a tax extension of the invoice, giving it a tax object if

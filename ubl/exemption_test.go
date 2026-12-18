@@ -34,6 +34,23 @@ func TestTwoExemptReasonsRoundTrip(t *testing.T) {
 		notes[n.Ext.Get(cef.ExtKeyVATEX)] = n.Text
 	}
 	assert.Equal(t, map[cbc.Code]string{"VATEX-EU-132-1B": reasonMedical, "VATEX-EU-132-1I": reasonEducation}, notes)
+	assert.Len(t, got.Tax.Notes, 2)
+}
+
+// TestExemptionReasonImportCleansText checks that a reason text loses the
+// replacement characters a decoding error leaves, as gobl.ubl's texts do.
+func TestExemptionReasonImportCleansText(t *testing.T) {
+	inv := scenarioInvoice()
+	twoExemptReasons(inv)
+	doc := toERacun(t, envelope(t, inv))
+	broken := "\uFFFD" + reasonEducation
+	doc.InvoiceLines[1].Item.ClassifiedTaxCategory.TaxExemptionReason = &broken
+	got := fromERacun(t, doc).Extract().(*bill.Invoice)
+	texts := map[string]bool{}
+	for _, n := range got.Tax.Notes {
+		texts[n.Text] = true
+	}
+	assert.True(t, texts[reasonEducation], "notes: %v", texts)
 }
 
 // TestPassThroughReasonsRoundTrip checks that the reasons the export writes on
@@ -78,4 +95,24 @@ func fromERacun(t *testing.T, doc *goblubl.Invoice) *gobl.Envelope {
 	env, err := goblubl.Import(doc)
 	require.NoError(t, err)
 	return env
+}
+
+// TestStandardRateReasonImport checks that a reason on a standard rated line
+// gives no note: the export would state it on the standard rate (BR-S-10).
+func TestStandardRateReasonImport(t *testing.T) {
+	doc := toERacun(t, envelope(t, scenarioInvoice()))
+	text := "Standard rate"
+	doc.InvoiceLines[0].Item.ClassifiedTaxCategory.TaxExemptionReason = &text
+	got := fromERacun(t, doc).Extract().(*bill.Invoice)
+	assert.Empty(t, got.Tax.Notes)
+}
+
+// TestImportLineWithoutItem checks that a line without an item doesn't stop
+// the exemption reasons from being read.
+func TestImportLineWithoutItem(t *testing.T) {
+	inv := scenarioInvoice()
+	twoExemptReasons(inv)
+	doc := toERacun(t, envelope(t, inv))
+	doc.InvoiceLines[1].Item = nil
+	assert.NotPanics(t, func() { _, _ = goblubl.Import(doc) })
 }

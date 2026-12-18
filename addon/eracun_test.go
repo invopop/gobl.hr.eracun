@@ -8,6 +8,7 @@ import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/catalogues/cef"
+	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/l10n"
 	"github.com/invopop/gobl/num"
@@ -1141,6 +1142,59 @@ func TestVATEXCodes(t *testing.T) {
 			require.NoError(t, rules.Validate(inv))
 		})
 	}
+}
+
+// TestTaxNote checks which VAT note applies to a VAT combo.
+func TestTaxNote(t *testing.T) {
+	note := func(cat, code cbc.Code) *tax.Note {
+		codes := cbc.CodeMap{}
+		if cat != cbc.CodeEmpty {
+			codes[untdid.ExtKeyTaxCategory] = cat
+		}
+		if code != cbc.CodeEmpty {
+			codes[cef.ExtKeyVATEX] = code
+		}
+		return &tax.Note{Category: tax.CategoryVAT, Text: "note " + string(cat+code), Ext: tax.ExtensionsOf(codes)}
+	}
+	combo := func(code cbc.Code) tax.Extensions { return note("E", code).Ext }
+	tests := []struct {
+		name  string
+		notes []*tax.Note
+		ext   tax.Extensions
+		want  string
+	}{
+		{"same category and code", []*tax.Note{note("E", "VATEX-EU-132-1B")}, combo("VATEX-EU-132-1B"), "note EVATEX-EU-132-1B"},
+		{"a note without a code covers any code", []*tax.Note{note("E", "")}, combo("VATEX-EU-132-1B"), "note E"},
+		{"a note without a code covers no code", []*tax.Note{note("E", "")}, combo(""), "note E"},
+		{"the note with the code wins", []*tax.Note{note("E", ""), note("E", "VATEX-EU-132-1B")}, combo("VATEX-EU-132-1B"), "note EVATEX-EU-132-1B"},
+		{"the note with the code wins, listed first", []*tax.Note{note("E", "VATEX-EU-132-1B"), note("E", "")}, combo("VATEX-EU-132-1B"), "note EVATEX-EU-132-1B"},
+		{"another code", []*tax.Note{note("E", "VATEX-EU-132-1I")}, combo("VATEX-EU-132-1B"), ""},
+		{"a code on the note only", []*tax.Note{note("E", "VATEX-EU-132-1B")}, combo(""), ""},
+		{"another category", []*tax.Note{note("O", "")}, combo(""), ""},
+		{"no category", []*tax.Note{note("", "")}, combo(""), ""},
+		{"no note", []*tax.Note{nil}, combo(""), ""},
+		{"another tax", []*tax.Note{{Category: "IGIC", Ext: combo("")}}, combo(""), ""},
+		{"the note with the code wins over one with another extension", []*tax.Note{
+			{Category: tax.CategoryVAT, Text: "note label", Ext: combo("").Set(eracun.ExtKeyTaxCategory, eracun.TaxLabelE)},
+			note("E", "VATEX-EU-132-1B"),
+		}, combo("VATEX-EU-132-1B").Set(eracun.ExtKeyTaxCategory, eracun.TaxLabelE), "note EVATEX-EU-132-1B"},
+		{"a combo and a note without a category", []*tax.Note{note("", "")}, note("", "").Ext, ""},
+		{"the first note without a code wins", []*tax.Note{note("E", ""), {Category: tax.CategoryVAT, Text: "note second", Ext: combo("")}}, combo(""), "note E"},
+		{"another extension on the note only", []*tax.Note{
+			{Category: tax.CategoryVAT, Text: "note label", Ext: combo("").Set(eracun.ExtKeyTaxCategory, eracun.TaxLabelE)},
+		}, combo(""), "note label"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			inv := &bill.Invoice{Tax: &bill.Tax{Notes: tt.notes}}
+			got := ""
+			if n := eracun.TaxNote(inv, tt.ext); n != nil {
+				got = n.Text
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+	assert.Nil(t, eracun.TaxNote(&bill.Invoice{}, combo("")))
 }
 
 // TestVATEXCodeUpperCase checks that the VATEX code of a VAT combo and of a

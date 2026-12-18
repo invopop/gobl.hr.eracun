@@ -83,9 +83,10 @@ func normalizeTaxNote(n *tax.Note) {
 	n.Ext = upperVATEX(n.Ext)
 }
 
-// exemptionReasonCategories are the VAT categories whose lines and charges
-// state an exemption reason, as a code or a text (HR-BR-36, HR-BR-13).
-var exemptionReasonCategories = []cbc.Code{en16931.TaxCategoryExempt, en16931.TaxCategoryOutsideScope}
+// ReasonRequiredCategories are the EN 16931 VAT categories whose lines and
+// document level charges state an exemption reason, as a code or a text
+// (HR-BR-13, HR-BR-36).
+var ReasonRequiredCategories = []cbc.Code{en16931.TaxCategoryExempt, en16931.TaxCategoryOutsideScope}
 
 // invoiceStatesExemptionReasons checks that each E or O VAT combo of a line or
 // charge has a VATEX code or a VAT note that applies to it.
@@ -107,24 +108,33 @@ func invoiceStatesExemptionReasons(val any) bool {
 	}
 	for _, ts := range sets {
 		tc := ts.Get(tax.CategoryVAT)
-		if tc != nil && tc.Ext.Get(untdid.ExtKeyTaxCategory).In(exemptionReasonCategories...) && !tc.Ext.Has(cef.ExtKeyVATEX) && !hasNoteFor(inv, tc.Ext) {
+		if tc != nil && tc.Ext.Get(untdid.ExtKeyTaxCategory).In(ReasonRequiredCategories...) && !tc.Ext.Has(cef.ExtKeyVATEX) && TaxNote(inv, tc.Ext) == nil {
 			return false
 		}
 	}
 	return true
 }
 
-// hasNoteFor says whether a VAT note applies to a combo with these extensions:
-// one with its UNTDID tax category whose other extensions it also has, the
-// match gobl.ubl's FindTaxNote makes for the reason text.
-func hasNoteFor(inv *bill.Invoice, ext tax.Extensions) bool {
-	if inv.Tax == nil {
-		return false
+// TaxNote provides the VAT note for a VAT combo with these extensions: one
+// with its UNTDID tax category and either no VATEX code or the combo's. A note
+// with the code wins over one without; other extensions don't count.
+func TaxNote(inv *bill.Invoice, ext tax.Extensions) *tax.Note {
+	cat, code := ext.Get(untdid.ExtKeyTaxCategory), ext.Get(cef.ExtKeyVATEX)
+	if inv.Tax == nil || cat == cbc.CodeEmpty {
+		return nil
 	}
+	var found *tax.Note
 	for _, n := range inv.Tax.Notes {
-		if n != nil && n.Category == tax.CategoryVAT && n.Ext.Get(untdid.ExtKeyTaxCategory) != cbc.CodeEmpty && ext.Contains(n.Ext) {
-			return true
+		if n == nil || n.Category != tax.CategoryVAT || n.Ext.Get(untdid.ExtKeyTaxCategory) != cat {
+			continue
+		}
+		nc := n.Ext.Get(cef.ExtKeyVATEX)
+		if nc != cbc.CodeEmpty && nc == code {
+			return n
+		}
+		if nc == cbc.CodeEmpty && found == nil {
+			found = n
 		}
 	}
-	return false
+	return found
 }

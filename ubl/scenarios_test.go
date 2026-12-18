@@ -137,6 +137,12 @@ var scenarios = []scenario{
 		check: checks(lineReason(0, reasonMedical), lineReason(1, reasonEducation),
 			chargeReason(0, reasonMedical), chargeReason(1, reasonEducation),
 			exemptRow("155.00", "VATEX-EU-132-1B", reasonMedical), hrExemptReasons(reasonMedical, reasonEducation))},
+	{name: "two exempt reasons, the notes listed the other way", edit: func(inv *bill.Invoice) {
+		twoExemptReasons(inv)
+		slices.Reverse(inv.Tax.Notes)
+	}, check: checks(lineReason(0, reasonMedical), lineReason(1, reasonEducation),
+		chargeReason(0, reasonMedical), chargeReason(1, reasonEducation),
+		exemptRow("155.00", "VATEX-EU-132-1B", reasonMedical), hrExemptReasons(reasonMedical, reasonEducation))},
 	{name: "exempt line without a code beside notes with codes", edit: func(inv *bill.Invoice) {
 		twoExemptReasons(inv)
 		inv.Lines[1].Taxes = tax.Set{vat(tax.KeyExempt, "")}
