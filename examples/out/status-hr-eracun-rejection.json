@@ -4,7 +4,7 @@
 		"uuid": "8a51fd30-2a27-11ee-be56-0242ac120002",
 		"dig": {
 			"alg": "sha256",
-			"val": "be5685f95b9ad8f136cf7a0ef7858df511452bf9972c631bcc9f0feae493b099"
+			"val": "8d59c12724b63b50472863b0adb3468160d43dce16740f9e9cb14c36fef0c24a"
 		}
 	},
 	"doc": {
@@ -52,7 +52,10 @@
 							"hr-eracun-rejection-reason": "U"
 						}
 					}
-				]
+				],
+				"ext": {
+					"hr-eracun-response-code": "RE"
+				}
 			}
 		]
 	}

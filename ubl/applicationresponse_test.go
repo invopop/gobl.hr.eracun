@@ -8,11 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/invopop/gobl"
 	eracun "github.com/invopop/gobl.hr.eracun/addon"
 	hrubl "github.com/invopop/gobl.hr.eracun/ubl"
 	goblubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/org"
+	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -74,7 +78,8 @@ func TestApplicationResponse(t *testing.T) {
 
 // TestApplicationResponseCodes takes each response code of the Peppol invoice
 // response list, which the HR specification allows by agreement besides the
-// rejection, through import and export.
+// rejection, through import and export. Each code is kept on the status line
+// and written back as it came, so a conditional acceptance (CA) stays CA.
 func TestApplicationResponseCodes(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "hr-ar", "odbijanje.xml"))
 	require.NoError(t, err)
@@ -87,14 +92,13 @@ func TestApplicationResponseCodes(t *testing.T) {
 	tests := []struct {
 		code string
 		key  cbc.Key
-		out  string
 	}{
-		{"AB", bill.StatusLineAcknowledged, "AB"},
-		{"IP", bill.StatusLineProcessing, "IP"},
-		{"UQ", bill.StatusLineQuerying, "UQ"},
-		{"AP", bill.StatusLineAccepted, "AP"},
-		{"CA", bill.StatusLineAccepted, "AP"},
-		{"PD", bill.StatusLinePaid, "PD"},
+		{"AB", bill.StatusLineAcknowledged},
+		{"IP", bill.StatusLineProcessing},
+		{"UQ", bill.StatusLineQuerying},
+		{"AP", bill.StatusLineAccepted},
+		{"CA", bill.StatusLineAccepted},
+		{"PD", bill.StatusLinePaid},
 	}
 	for _, tt := range tests {
 		t.Run(tt.code, func(t *testing.T) {
@@ -117,6 +121,7 @@ func TestApplicationResponseCodes(t *testing.T) {
 			require.True(t, ok, "document is not a status")
 			require.Len(t, st.Lines, 1)
 			assert.Equal(t, tt.key, st.Lines[0].Key)
+			assert.Equal(t, cbc.Code(tt.code), st.Lines[0].Ext.Get(eracun.ExtKeyResponseCode))
 			assert.Empty(t, st.Lines[0].Reasons)
 			require.NoError(t, env.Validate())
 
@@ -127,7 +132,7 @@ func TestApplicationResponseCodes(t *testing.T) {
 			checkResponseSpec(t, xmlData)
 			var res arDocument
 			require.NoError(t, xml.Unmarshal(xmlData, &res))
-			assert.Equal(t, tt.out, res.Responses[0].Code.Value)
+			assert.Equal(t, tt.code, res.Responses[0].Code.Value)
 			if *validateXSD {
 				validateSchema(t, xmlData)
 			}
@@ -222,4 +227,102 @@ func TestApplicationResponseCodes(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "GOBL-HR-ERACUN-BILL-STATUS-10")
 	})
+}
+
+// TestApplicationResponseFromGOBL takes statuses written in GOBL through
+// export and import. Each comes back with the lines it was calculated with:
+// the response code kept on the line, and a rejection reason with the key
+// other, set when it was left empty.
+func TestApplicationResponseFromGOBL(t *testing.T) {
+	rejectionReason := func(key cbc.Key) []*bill.Reason {
+		return []*bill.Reason{{Key: key, Ext: tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyRejectionReason: eracun.RejectionReasonU})}}
+	}
+	tests := []struct {
+		name string
+		line *bill.StatusLine
+		code string
+	}{
+		{"rejection", &bill.StatusLine{
+			Key: bill.StatusLineRejected, Description: "Tekst razloga odbijanja", Reasons: rejectionReason(bill.ReasonKeyOther),
+		}, "RE"},
+		{"rejection reason without a key", &bill.StatusLine{
+			Key: bill.StatusLineRejected, Description: "Tekst razloga odbijanja", Reasons: rejectionReason(cbc.KeyEmpty),
+		}, "RE"},
+		{"acknowledgement", &bill.StatusLine{Key: bill.StatusLineAcknowledged}, "AB"},
+		{"in process", &bill.StatusLine{Key: bill.StatusLineProcessing}, "IP"},
+		{"query", &bill.StatusLine{
+			Key: bill.StatusLineQuerying, Description: "Nedostaje broj narudžbenice.", Reasons: []*bill.Reason{{Key: bill.ReasonKeyReferences}},
+		}, "UQ"},
+		{"acceptance", &bill.StatusLine{Key: bill.StatusLineAccepted}, "AP"},
+		{"conditional acceptance", &bill.StatusLine{
+			Key: bill.StatusLineAccepted, Ext: tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: eracun.ResponseCodeCA}),
+		}, "CA"},
+		{"payment", &bill.StatusLine{Key: bill.StatusLinePaid}, "PD"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := goblResponse(t, tt.line)
+			require.NoError(t, env.Validate())
+			sent := env.Extract().(*bill.Status).Lines
+
+			out, err := goblubl.Export(env, goblubl.WithFormat(hrubl.FormatHRCIUS))
+			require.NoError(t, err)
+			xmlData, err := goblubl.Encode(out)
+			require.NoError(t, err)
+			checkResponseSpec(t, xmlData)
+			var res arDocument
+			require.NoError(t, xml.Unmarshal(xmlData, &res))
+			assert.Equal(t, tt.code, res.Responses[0].Code.Value)
+			if *validateXSD {
+				validateSchema(t, xmlData)
+			}
+
+			doc, err := goblubl.Decode(xmlData)
+			require.NoError(t, err)
+			back, err := goblubl.Import(doc)
+			require.NoError(t, err)
+			require.NoError(t, back.Validate())
+			want, err := json.Marshal(sent)
+			require.NoError(t, err)
+			got, err := json.Marshal(back.Extract().(*bill.Status).Lines)
+			require.NoError(t, err)
+			assert.JSONEq(t, string(want), string(got))
+		})
+	}
+}
+
+// TestApplicationResponseWithoutResponseCode exports a status line without
+// hr-eracun-response-code, as one calculated and signed before the extension
+// existed: it is sent with the code of its key.
+func TestApplicationResponseWithoutResponseCode(t *testing.T) {
+	env := goblResponse(t, &bill.StatusLine{Key: bill.StatusLineAccepted})
+	line := env.Extract().(*bill.Status).Lines[0]
+	line.Ext = line.Ext.Delete(eracun.ExtKeyResponseCode)
+
+	out, err := goblubl.Export(env, goblubl.WithFormat(hrubl.FormatHRCIUS))
+	require.NoError(t, err)
+	xmlData, err := goblubl.Encode(out)
+	require.NoError(t, err)
+	checkResponseSpec(t, xmlData)
+	var res arDocument
+	require.NoError(t, xml.Unmarshal(xmlData, &res))
+	assert.Equal(t, "AP", res.Responses[0].Code.Value)
+}
+
+// goblResponse provides a calculated envelope of an application response
+// with the line, about the invoice of the HR examples.
+func goblResponse(t *testing.T, line *bill.StatusLine) *gobl.Envelope {
+	t.Helper()
+	line.Doc = &org.DocumentRef{Code: "123-1-1", IssueDate: cal.NewDate(2026, 7, 10)}
+	env, err := gobl.Envelop(&bill.Status{
+		Addons:    tax.WithAddons(eracun.V1),
+		Type:      bill.StatusTypeResponse,
+		Code:      "789",
+		IssueDate: cal.MakeDate(2026, 7, 13),
+		Supplier:  &org.Party{Inboxes: []*org.Inbox{{Scheme: "9934", Code: "12345678903"}}},
+		Customer:  &org.Party{Inboxes: []*org.Inbox{{Scheme: "9934", Code: "11111111119"}}},
+		Lines:     []*bill.StatusLine{line},
+	})
+	require.NoError(t, err)
+	return env
 }
