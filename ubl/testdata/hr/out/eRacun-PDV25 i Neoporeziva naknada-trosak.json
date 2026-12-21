@@ -22,6 +22,7 @@
 				"key": "exempt",
 				"text": "#HR:N#Turistička pristojba",
 				"ext": {
+					"cef-vatex": "VATEX-EU-79-C",
 					"untdid-tax-category": "E"
 				}
 			}
