@@ -83,7 +83,8 @@ invoice is paid. The regime adds the legal VAT note, and the UBL export writes
 
 Some amounts on an invoice are not the price of a supply and carry no VAT:
 the return fee on drink packaging (`POVNAK`), the consumption tax on drinks
-(`PP`, see [Consumption tax (PP)](#consumption-tax-pp)), the special tax on
+(`PP`, which may also be a tax on the lines, see
+[Consumption tax (PP)](#consumption-tax-pp)), the special tax on
 motor vehicles (`PPMV`), or any other fee that is not taxed (`N`), such as a
 tourist tax. The HR CIUS calls them pass-through items (Art. 33(3) of the VAT
 Act).
@@ -214,45 +215,69 @@ text, or none, when it is converted back.
 
 ## Consumption tax (PP)
 
-The consumption tax (porez na potrošnju) on drinks served in catering is an
-amount left out of the VAT base: a document level charge without taxes, with
-the HR tax category `PP`, as the HR CIUS carries it (example 5.2) and a
-received eRačun has it. Give the rate the municipality or city sets, up to 3%,
-as the charge's percent, and the amount of the drinks that carry it as its
-base, one charge per rate. The base is more than zero, except on a corrective
-invoice: a storno has the negative amounts of the invoice it cancels, PP's
-base too.
+The consumption tax (porez na potrošnju) on drinks served in catering is due
+at the rate the municipality or city sets, up to 3%, on the drinks' amount
+without VAT. Give it in one of two forms, never both on one invoice:
 
-```yaml
-charges:
-  - reason: "Porez na potrošnju"
-    base: "62.00"
-    percent: "3%"
-    ext:
-      hr-eracun-tax-category: "PP"
-```
+1. **As a tax on the lines**, the way a till charges it: a `PP` combo beside
+   the VAT of each line that carries it, with the rate as its percent. GOBL
+   works out PP from the lines.
 
-The UBL export writes each charge exempt from VAT (`E`, named `HR:PP`, with
-the code `VATEX-EU-79-C`), joins its amount to the exempt entry of the VAT
-breakdown, and adds an entry out of the VAT scope (`O`) under the `LOC` scheme
-in the HR breakdown. Importing an eRačun gives the same charges back.
+   ```yaml
+   lines:
+     - quantity: 10
+       item:
+         name: "Točeno pivo 0,5 l"
+         price: "3.20"
+       taxes:
+         - cat: VAT
+           rate: general
+         - cat: PP
+           percent: "3%"
+   ```
 
-The `hr` regime has no tax category `PP`: the HR CIUS has no element that
-ties PP to the lines it is charged on, so a received eRačun could not be read
-back that way. PP may also be a line of its own, like any amount left out of
-the VAT base (FAQ Izdavanje i primanje eRačuna, question 19), which a
-received eRačun can have; the charge is the shape of the official example.
-A supplier not registered for VAT charges PP the same way as any other
-supplier. An invoice with amounts not subject to VAT (O) can't have PP: EN
-16931 allows no exempt amount beside them (BR-O-11).
+2. **As a document level charge** without taxes, with the HR tax category
+   `PP`, the way the HR CIUS carries it (example 5.2): the rate as its
+   percent and the drinks' amount as its base, one charge per rate. The base
+   is more than zero, except on a corrective invoice: a storno has the
+   negative amounts of the invoice it cancels, PP's base too.
+
+   ```yaml
+   charges:
+     - reason: "Porez na potrošnju"
+       base: "32.00"
+       percent: "3%"
+       ext:
+         hr-eracun-tax-category: "PP"
+   ```
+
+Both forms give the same eRačun. The UBL export writes PP as a charge per
+rate, exempt from VAT (`E`, named `HR:PP`, with the code `VATEX-EU-79-C`),
+joins its amount to the exempt entry of the VAT breakdown, and adds an entry
+out of the VAT scope (`O`) under the `LOC` scheme in the HR breakdown. The
+HR CIUS has no element that ties PP to the lines it is charged on, so
+importing an eRačun always gives the charges.
+[invoice-consumption-tax-lines-hr-hr-eracun.yaml](examples/invoice-consumption-tax-lines-hr-hr-eracun.yaml)
+and
+[invoice-consumption-tax-hr-hr-eracun.yaml](examples/invoice-consumption-tax-hr-hr-eracun.yaml)
+state the same invoice in each form.
+
+PP may also be a line of its own, like any amount left out of the VAT base
+(FAQ Izdavanje i primanje eRačuna, question 19), which a received eRačun can
+have. A supplier not registered for VAT charges PP the same way as any other
+supplier. An invoice with amounts not subject to VAT (O) can't have PP in
+either form: EN 16931 allows no exempt amount beside them (BR-O-11).
 
 Limits:
 
-- GOBL doesn't know which lines a PP charge covers: the issuer works out its
-  base, from the drinks' amounts without VAT and after their discounts, and a
-  document level discount doesn't lower it.
-- PP is in the invoice's charges, not in its taxes: `totals.taxes` and
-  `totals.tax` leave it out, and `totals.total` includes it.
+- A `PP` combo goes on lines only, beside a VAT combo: a document level
+  discount or charge with one is rejected, since the eRačun states PP on the
+  amounts of the lines.
+- With a charge, GOBL doesn't know which lines it covers: the issuer works
+  out its base, from the drinks' amounts without VAT and after their
+  discounts, and a document level discount doesn't lower it.
+- `totals.taxes` and `totals.tax` include PP given on the lines, and leave
+  out PP given as a charge, which `totals.total` includes instead.
 
 ## Supplier
 
