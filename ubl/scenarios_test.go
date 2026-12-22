@@ -151,6 +151,14 @@ var scenarios = []scenario{
 		twoExemptReasons(inv)
 		inv.Charges[0].Taxes = tax.Set{vat(tax.KeyExempt, "")}
 	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-44", rule: "HR-BR-13"},
+	{name: "exempt discount without a code beside a standard line and a note with a code", edit: func(inv *bill.Invoice) {
+		inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(500, 2), Taxes: tax.Set{vat(tax.KeyExempt, "")}}}
+		addCodedNote(inv, "VATEX-EU-132-1B", reasonMedical)
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-44", rule: "BR-E-10"},
+	{name: "exempt discount with a code beside a standard line", edit: func(inv *bill.Invoice) {
+		inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(500, 2), Taxes: tax.Set{vatex("VATEX-EU-132-1B")}}}
+		addCodedNote(inv, "VATEX-EU-132-1B", reasonMedical)
+	}, check: exemptRow("-5.00", "VATEX-EU-132-1B", reasonMedical)},
 	{name: "exempt line with a lower case code and a note with it", edit: func(inv *bill.Invoice) {
 		inv.Lines[0].Taxes = tax.Set{vatex("vatex-eu-132-1b")}
 		addCodedNote(inv, "VATEX-EU-132-1B", reasonMedical)

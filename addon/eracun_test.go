@@ -375,6 +375,10 @@ func TestInvoiceRules(t *testing.T) {
 			inv.Charges = []*bill.Charge{{Reason: "Dostava", Amount: num.MakeAmount(500, 2), Taxes: tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt}}}}
 			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyExempt, "VATEX-EU-132-1B")}
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-44"},
+		{"exempt discount without a code beside a note with one", func(inv *bill.Invoice) {
+			inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(100, 2), Taxes: tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt}}}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyExempt, "VATEX-EU-132-1B")}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-44"},
 		{"O line without a code beside a note with one", func(inv *bill.Invoice) {
 			inv.Customer.TaxID = &tax.Identity{Country: "HR"}
 			inv.Customer.Endpoints = []*org.Endpoint{{URI: "iso6523-actorid-upis::9934:11111111119"}}

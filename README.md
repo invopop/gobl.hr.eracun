@@ -184,9 +184,10 @@ tax:
 The export writes a note's text on each line, charge and breakdown entry it
 applies to: those of its category with its code, or with any code when the
 note has none; a note with the code wins over one without. The addon
-refuses an exempt line or charge with neither a code nor a note that applies
-to it, as the schematron does (HR-BR-36, HR-BR-13). It refuses the same for
-a reverse charge (AE), intra-community (K) or export (G) line, charge or
+refuses an exempt line, charge or discount with neither a code nor a note
+that applies to it, as the schematron does (HR-BR-36, HR-BR-13, and BR-E-10
+when the discount is the only exempt amount). It refuses the same for a
+reverse charge (AE), intra-community (K) or export (G) line, charge or
 discount, whose breakdown entry would otherwise state no reason (BR-AE-10,
 BR-IC-10, BR-G-10).
 

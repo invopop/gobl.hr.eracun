@@ -83,16 +83,17 @@ func normalizeTaxNote(n *tax.Note) {
 	n.Ext = upperVATEX(n.Ext)
 }
 
-// ReasonRequiredCategories are the EN 16931 VAT categories whose lines and
-// document level charges state an exemption reason, as a code or a text
-// (HR-BR-13, HR-BR-36).
+// ReasonRequiredCategories are the EN 16931 VAT categories whose lines,
+// document level charges and VAT breakdown entries state an exemption reason,
+// as a code or a text (HR-BR-13, HR-BR-36, BR-E-10, BR-O-10).
 var ReasonRequiredCategories = []cbc.Code{en16931.TaxCategoryExempt, en16931.TaxCategoryOutsideScope}
 
 // invoiceStatesExemptionReasons checks that each E or O VAT combo of a line or
-// charge has a VATEX code or a VAT note that applies to it.
+// charge has a VATEX code or a VAT note that applies to it. So must that of a
+// discount, which may be the only amount of its VAT breakdown entry.
 func invoiceStatesExemptionReasons(val any) bool {
 	inv, ok := val.(*bill.Invoice)
-	return !ok || inv == nil || statesReasons(inv, ReasonRequiredCategories, false)
+	return !ok || inv == nil || statesReasons(inv, ReasonRequiredCategories)
 }
 
 // BreakdownReasonCategories are the EN 16931 VAT categories other than E and
@@ -105,13 +106,12 @@ var BreakdownReasonCategories = []cbc.Code{en16931.TaxCategoryReverseCharge, en1
 // so that its VAT breakdown entry states a reason.
 func invoiceStatesBreakdownReasons(val any) bool {
 	inv, ok := val.(*bill.Invoice)
-	return !ok || inv == nil || statesReasons(inv, BreakdownReasonCategories, true)
+	return !ok || inv == nil || statesReasons(inv, BreakdownReasonCategories)
 }
 
-// statesReasons checks that each VAT combo in these categories of a line or
-// charge, and of a discount if asked, has a VATEX code or a VAT note that
-// applies to it.
-func statesReasons(inv *bill.Invoice, cats []cbc.Code, discounts bool) bool {
+// statesReasons checks that each VAT combo in these categories of a line,
+// charge or discount has a VATEX code or a VAT note that applies to it.
+func statesReasons(inv *bill.Invoice, cats []cbc.Code) bool {
 	sets := make([]tax.Set, 0, len(inv.Lines)+len(inv.Charges)+len(inv.Discounts))
 	for _, l := range inv.Lines {
 		if l != nil {
@@ -123,11 +123,9 @@ func statesReasons(inv *bill.Invoice, cats []cbc.Code, discounts bool) bool {
 			sets = append(sets, c.Taxes)
 		}
 	}
-	if discounts {
-		for _, d := range inv.Discounts {
-			if d != nil {
-				sets = append(sets, d.Taxes)
-			}
+	for _, d := range inv.Discounts {
+		if d != nil {
+			sets = append(sets, d.Taxes)
 		}
 	}
 	for _, ts := range sets {
