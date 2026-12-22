@@ -21,8 +21,8 @@ The module provides:
 
 - the GOBL addon `hr-eracun-v1`, which requires `eu-en16931-v2017`;
 - the UBL format `ubl+hr-eracun-v1` for invoices and credit notes, validated
-  with the Tax Administration's rules `hr.gov.porezna.eracun:ubl-invoice:1.0.4`
-  and `hr.gov.porezna.eracun:ubl-creditnote:1.0.4`;
+  with the Tax Administration's rules `hr.gov.porezna.eracun:ubl-invoice:1.0.5`
+  and `hr.gov.porezna.eracun:ubl-creditnote:1.0.5`;
 - the application response a buyer sends about an eRačun
   (`urn:mfin.gov.hr:AplikacijskiOdgovor-2025:1.0`), mapped to `bill.Status`:
   the rejection, and by agreement between the parties the other Peppol invoice
@@ -410,13 +410,16 @@ go test ./ubl/ -update
 ### Schematron
 
 Generated invoices and credit notes are validated with
-[phorm](https://github.com/phax/phorm) 2.2.11 or newer, the first release with
-the HR rules 1.0.4. Each rule set runs the UBL 2.1 schema, the CEN EN 16931
+[phorm](https://github.com/phax/phorm) and the HR rules 1.0.5. No phorm release
+has these rules yet, so phorm loads them from `ubl/testdata/phorm/`. Each rule set runs the UBL 2.1 schema, the CEN EN 16931
 schematron and the HR CIUS extension schematron. Run phorm locally, bound to
 the loopback interface only:
 
 ```sh
-docker run -d --rm --name phorm -p 127.0.0.1:8080:8080 phelger/phorm:2.2.11
+docker run -d --rm --name phorm -p 127.0.0.1:8080:8080 \
+  -v "$PWD/ubl/testdata/phorm:/phorm/repositories:ro" \
+  -e CATALINA_OPTS=-Dphorm.repositories.file=/phorm/repositories/repositories.xml \
+  phelger/phorm:3.1.1
 PHORM_URL=http://127.0.0.1:8080 go test ./ubl/ -validate
 ```
 
@@ -439,14 +442,14 @@ go test ./ubl/ -run TestApplicationResponse -xsd
 ```
 
 CI runs all three: the tests with coverage, the schematron against a phorm
-service container, and the schema check.
+container, and the schema check.
 
 ## Sources
 
 - [Porezna uprava - eRačun](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun)
 - [Specifikacija osnovne uporabe eRačuna s proširenjima](https://porezna.gov.hr/fiskalizacija/api/dokumenti/196) (HR CIUS 2025 and the national extension)
 - [Tehnička specifikacija: Fiskalizacija eRačuna i eIzvještavanje v1.15](https://porezna.gov.hr/fiskalizacija/api/dokumenti/186) (CIS fiscalization and eReporting, including the rejection reason codes)
-- [HR UBL schematron of 13.03.2026](https://porezna.gov.hr/fiskalizacija/api/dokumenti/197) (rules 1.0.4)
+- [HR UBL schematron in force from 01.01.2027](https://porezna.gov.hr/fiskalizacija/api/dokumenti/225) (rules 1.0.5)
 - [Aplikacijski odgovor v1.1](https://porezna.gov.hr/fiskalizacija/api/dokumenti/206) (application response)
 
 ## License

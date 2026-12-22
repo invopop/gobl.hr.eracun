@@ -1,7 +1,7 @@
 # HR CIUS examples
 
 The 20 official eRačun examples of the Tax Administration ("Primjeri eRačuna"),
-with three changes so that they pass the HR rules (`hr.gov.porezna.eracun:*:1.0.4`).
+with three changes so that they pass the HR rules (`hr.gov.porezna.eracun:*:1.0.5`).
 As published, every file fails the HR schematron:
 
 | Change | Rule |
