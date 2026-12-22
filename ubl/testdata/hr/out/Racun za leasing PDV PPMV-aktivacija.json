@@ -22,6 +22,7 @@
 				"key": "exempt",
 				"text": "#HR:PPMV#Posebni porez na motorna vozila",
 				"ext": {
+					"cef-vatex": "VATEX-EU-79-C",
 					"untdid-tax-category": "E"
 				}
 			}

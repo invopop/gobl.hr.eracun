@@ -8,6 +8,7 @@ import (
 	goblubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/addons/eu/en16931"
 	"github.com/invopop/gobl/bill"
+	"github.com/invopop/gobl/catalogues/cef"
 	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/num"
@@ -162,10 +163,10 @@ func outsideVATReason(label cbc.Code) string {
 	return "#" + taxCategoryPrefix + label.String() + "#" + eracun.TaxLabelName(label)
 }
 
-// exemptNote provides the invoice's VAT note for exempt amounts, if it has
-// one.
+// exemptNote provides the invoice's VAT note for the amounts left out of the
+// VAT base, exempt with the pass-through code, if it has one.
 func exemptNote(inv *bill.Invoice) *tax.Note {
-	return taxNote(inv, tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: en16931.TaxCategoryExempt}))
+	return eracun.TaxNote(inv, tax.ExtensionsOf(cbc.CodeMap{untdid.ExtKeyTaxCategory: en16931.TaxCategoryExempt, cef.ExtKeyVATEX: vatexOutsideVAT}))
 }
 
 // importAmountsOutsideVAT reads the lines and document level charges that an

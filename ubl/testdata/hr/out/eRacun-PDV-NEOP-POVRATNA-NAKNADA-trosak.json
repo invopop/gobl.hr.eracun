@@ -22,6 +22,7 @@
 				"key": "exempt",
 				"text": "#HR:POVNAK#Povratna naknada",
 				"ext": {
+					"cef-vatex": "VATEX-EU-79-C",
 					"untdid-tax-category": "E"
 				}
 			}

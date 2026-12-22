@@ -158,8 +158,9 @@ taxes:
 The code must be one the Tax Administration takes when the invoice is
 fiscalized (Fiskalizacija eRačuna i eIzvještavanje, appendix 16), in upper or
 lower case: the EN 16931 schematron accepts other VATEX codes that the
-fiscalization would refuse. The export writes the code on the line or charge
-and on the VAT breakdown.
+fiscalization would refuse. The addon writes the code of a combo or a note in
+upper case, and the export writes it on the line or charge and on the VAT
+breakdown.
 The code belongs to the tax combo, so two exempt lines may have different
 grounds. EN 16931 allows one exempt entry in the VAT breakdown (BR-E-01),
 which states one ground: the code and the text of the first exempt supply,
@@ -167,9 +168,33 @@ never the code of one amount beside the text of another. The HR breakdown
 has an entry for each set of exempt lines with the same code, with the reason
 text when a VAT note gives one; it doesn't state the code.
 
-A reason text is optional: a VAT note for the category in `tax.notes`, whose
-text the export writes on the breakdown entry and on every line and charge of
-that category. Each exempt category needs the code or the note.
+A reason text is optional: a VAT note in `tax.notes` with the combo's key
+and, to give one ground its own text, the same `cef-vatex` code:
+
+```yaml
+tax:
+  notes:
+    - cat: VAT
+      key: exempt
+      text: "Oslobođeno PDV-a, čl. 39. Zakona o PDV-u"
+      ext:
+        cef-vatex: "VATEX-EU-132-1B"
+```
+
+The export writes a note's text on each line, charge and breakdown entry it
+applies to: those of its category with its code, or with any code when the
+note has none; a note with the code wins over one without. The addon
+refuses an exempt line, charge or discount with neither a code nor a note
+that applies to it, as the schematron does (HR-BR-36, HR-BR-13, and BR-E-10
+when the discount is the only exempt amount). It refuses the same for a
+reverse charge (AE), intra-community (K) or export (G) line, charge or
+discount, whose breakdown entry would otherwise state no reason (BR-AE-10,
+BR-IC-10, BR-G-10).
+
+On import, the reason of an exempt breakdown entry with no code and no
+exempt line, charge or discount, such as the entry for amounts left out of
+the VAT base, becomes a note with the code `VATEX-EU-79-C`, so it states no
+other exemption.
 
 An amount left out of the VAT base needs neither: the export gives it the
 code `VATEX-EU-79-C`, and a charge its own `reason` as the text, without the
@@ -181,8 +206,10 @@ one, amounts that share one HR tax category give the entry a text that names
 it, as the official examples do (`#HR:PP#Porez na potrošnju`), unless a VAT
 note gives one.
 
-Importing an eRačun keeps no reason text of its own: a received line or
-charge whose text differs from the one the export writes gets the export's
+Importing an eRačun keeps each line, charge and allowance's own code, and
+each reason text as a VAT note with the category and code it came with, the
+breakdown's first. A received line or charge whose text differs from the
+note of its code, or an amount left out of the VAT base, gets the export's
 text, or none, when it is converted back.
 
 ## Consumption tax (PP)

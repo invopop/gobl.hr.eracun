@@ -406,6 +406,15 @@ func billInvoiceRules() *rules.Set {
 				),
 			),
 		),
+		// The export takes the reason text of a line, a charge and a VAT breakdown
+		// entry from TaxNote.
+		rules.Assert("44", "line, charge or discount with exempt (E) or not subject (O) VAT requires an exemption reason: a cef-vatex code on its VAT combo, or a VAT note with its key and either no cef-vatex code or the same one (HR-BR-36, HR-BR-13, BR-E-10, BR-O-10)",
+			is.Func("states exemption reasons", invoiceStatesExemptionReasons),
+		),
+		// The export takes a VAT breakdown entry's reason text from TaxNote.
+		rules.Assert("45", "line, charge or discount with reverse charge (AE), intra-community (K) or export (G) VAT requires an exemption reason: a cef-vatex code on its VAT combo, or a VAT note with its key and either no cef-vatex code or the same one (BR-AE-10, BR-IC-10, BR-G-10)",
+			is.Func("states breakdown reasons", invoiceStatesBreakdownReasons),
+		),
 	)
 }
 
