@@ -21,8 +21,8 @@ The module provides:
 
 - the GOBL addon `hr-eracun-v1`, which requires `eu-en16931-v2017`;
 - the UBL format `ubl+hr-eracun-v1` for invoices and credit notes, validated
-  with the Tax Administration's rules `hr.gov.porezna.eracun:ubl-invoice:1.0.4`
-  and `hr.gov.porezna.eracun:ubl-creditnote:1.0.4`;
+  with the Tax Administration's rules `hr.gov.porezna.eracun:ubl-invoice:1.0.5`
+  and `hr.gov.porezna.eracun:ubl-creditnote:1.0.5`;
 - the application response a buyer sends about an eRačun
   (`urn:mfin.gov.hr:AplikacijskiOdgovor-2025:1.0`), mapped to `bill.Status`:
   the rejection, and by agreement between the parties the other Peppol invoice
@@ -459,7 +459,7 @@ service container, and the schema check.
 - [Porezna uprava - eRačun](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun)
 - [Specifikacija osnovne uporabe eRačuna s proširenjima](https://porezna.gov.hr/fiskalizacija/api/dokumenti/196) (HR CIUS 2025 and the national extension)
 - [Tehnička specifikacija: Fiskalizacija eRačuna i eIzvještavanje v1.15](https://porezna.gov.hr/fiskalizacija/api/dokumenti/186) (CIS fiscalization and eReporting, including the rejection reason codes)
-- [HR UBL schematron of 13.03.2026](https://porezna.gov.hr/fiskalizacija/api/dokumenti/197) (rules 1.0.4)
+- [HR UBL schematron in force from 01.01.2027](https://porezna.gov.hr/fiskalizacija/api/dokumenti/225) (rules 1.0.5)
 - [Aplikacijski odgovor v1.1](https://porezna.gov.hr/fiskalizacija/api/dokumenti/206) (application response)
 
 ## License
