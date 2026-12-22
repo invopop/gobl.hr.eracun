@@ -1,9 +1,12 @@
 package eracun
 
 import (
+	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/i18n"
+	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/pkg/here"
+	"github.com/invopop/gobl/tax"
 )
 
 // Extension keys
@@ -21,6 +24,11 @@ const (
 	// for (AR-BT-12), the same code the buyer reports to the Tax
 	// Administration.
 	ExtKeyRejectionReason cbc.Key = "hr-eracun-rejection-reason"
+
+	// ExtKeyResponseCode is the response code of an application response
+	// (AR-BT-10), on its status line. The line key carries its meaning, but
+	// not every code: AP and CA are both an acceptance.
+	ExtKeyResponseCode cbc.Key = "hr-eracun-response-code"
 
 	// ExtKeyVATStatus says whether the supplier is registered for VAT. Its
 	// tax ID can't: every Croatian business has an OIB, and a Croatian VAT
@@ -69,6 +77,20 @@ const (
 	RejectionReasonO cbc.Code = "O"
 )
 
+// Application response codes (ExtKeyResponseCode), the codes of the Peppol
+// invoice response list (UNCL4343 subset, T111) the HR application response
+// uses (AR-BT-10). Every intermediary must support RE; the others are sent
+// only by agreement between the supplier and the buyer.
+const (
+	ResponseCodeAB cbc.Code = "AB"
+	ResponseCodeIP cbc.Code = "IP"
+	ResponseCodeUQ cbc.Code = "UQ"
+	ResponseCodeCA cbc.Code = "CA"
+	ResponseCodeRE cbc.Code = "RE"
+	ResponseCodeAP cbc.Code = "AP"
+	ResponseCodePD cbc.Code = "PD"
+)
+
 // PassThroughTaxLabels are the labels of amounts left out of the VAT base:
 // POVNAK, PP and PPMV, which the supplier collects for a third party, and N,
 // any other fee that is not taxed. The HR CIUS writes them as exempt (E) in
@@ -81,8 +103,12 @@ var extensions = []*cbc.Definition{
 	{
 		Key: ExtKeyProcess,
 		Name: i18n.String{
-			i18n.EN: "Business Process",
-			i18n.HR: "Oznaka procesa",
+			i18n.EN: "eRačun: Business Process",
+			i18n.HR: "eRačun: Oznaka procesa",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{bill.ShortSchemaTax},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
@@ -97,8 +123,14 @@ var extensions = []*cbc.Definition{
 	{
 		Key: ExtKeyTaxCategory,
 		Name: i18n.String{
-			i18n.EN: "HR Tax Category",
-			i18n.HR: "HR oznaka kategorije PDV-a",
+			i18n.EN: "eRačun: HR Tax Category",
+			i18n.HR: "eRačun: HR oznaka kategorije PDV-a",
+		},
+		// A VAT combo has it, and so do the line or charge without taxes
+		// that carries an amount left out of the VAT base.
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{tax.ShortSchemaCombo, bill.ShortSchemaLine, bill.ShortSchemaCharge},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
@@ -128,8 +160,13 @@ var extensions = []*cbc.Definition{
 	}, {
 		Key: ExtKeyVATStatus,
 		Name: i18n.String{
-			i18n.EN: "VAT Status",
-			i18n.HR: "Status u sustavu PDV-a",
+			i18n.EN: "eRačun: VAT Status",
+			i18n.HR: "eRačun: Status u sustavu PDV-a",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{org.ShortSchemaParty},
+			Paths:   []string{"$.supplier"},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
@@ -146,13 +183,19 @@ var extensions = []*cbc.Definition{
 	}, {
 		Key: ExtKeyRejectionReason,
 		Name: i18n.String{
-			i18n.EN: "Rejection Reason",
-			i18n.HR: "Vrsta razloga odbijanja",
+			i18n.EN: "eRačun: Rejection Reason",
+			i18n.HR: "eRačun: Vrsta razloga odbijanja",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{bill.ShortSchemaReason},
 		},
 		Desc: i18n.String{
 			i18n.EN: here.Doc(`
 				Kind of reason for rejecting an invoice (AR-BT-12), reported to the
-				Tax Administration with the same code.
+				Tax Administration with the same code. The HR application response
+				carries only this code for the reason, so the reason's key is
+				"other", set when the key is left empty.
 			`),
 		},
 		Values: []*cbc.Definition{
@@ -168,6 +211,36 @@ var extensions = []*cbc.Definition{
 				i18n.EN: "Other",
 				i18n.HR: "Ostalo",
 			}},
+		},
+	}, {
+		Key: ExtKeyResponseCode,
+		Name: i18n.String{
+			i18n.EN: "eRačun: Response Code",
+			i18n.HR: "eRačun: Kod odgovora",
+		},
+		Usage: &cbc.Usage{
+			Keys:    []cbc.Key{V1},
+			Schemas: []string{bill.ShortSchemaStatusLine},
+		},
+		Desc: i18n.String{
+			i18n.EN: here.Doc(`
+				Response code of an application response (AR-BT-10), from the
+				Peppol invoice response list (UNCL4343 subset) the HR specification
+				uses. It keeps the code a response was received with, which the
+				status line key can't always tell: AP and CA are both an
+				acceptance. When it is missing it is set from the key, AP for an
+				acceptance. It must agree with the key: AB acknowledged, IP
+				processing, UQ querying, CA or AP accepted, RE rejected and PD paid.
+			`),
+		},
+		Values: []*cbc.Definition{
+			{Code: ResponseCodeAB, Name: i18n.String{i18n.EN: "Message acknowledgement", i18n.HR: "Potvrda primitka"}},
+			{Code: ResponseCodeIP, Name: i18n.String{i18n.EN: "In process", i18n.HR: "U obradi"}},
+			{Code: ResponseCodeUQ, Name: i18n.String{i18n.EN: "Under query", i18n.HR: "Upit"}},
+			{Code: ResponseCodeCA, Name: i18n.String{i18n.EN: "Conditionally accepted", i18n.HR: "Uvjetno prihvaćeno"}},
+			{Code: ResponseCodeRE, Name: i18n.String{i18n.EN: "Rejected", i18n.HR: "Odbijeno"}},
+			{Code: ResponseCodeAP, Name: i18n.String{i18n.EN: "Accepted", i18n.HR: "Prihvaćeno"}},
+			{Code: ResponseCodePD, Name: i18n.String{i18n.EN: "Paid", i18n.HR: "Plaćeno"}},
 		},
 	},
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/catalogues/cef"
+	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
 	"github.com/invopop/gobl/l10n"
 	"github.com/invopop/gobl/num"
@@ -365,6 +366,34 @@ func TestInvoiceRules(t *testing.T) {
 			inv.Charges = []*bill.Charge{consumptionTaxCharge(num.MakePercentage(3, 2))}
 			inv.Tax.Notes = []*tax.Note{{Category: tax.CategoryVAT, Key: tax.KeyOutsideScope, Text: "Nije predmet oporezivanja"}}
 		}, "GOBL-HR-ERACUN-BILL-INVOICE-32"},
+		{"exempt line without a code beside a note with one", func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyExempt, "VATEX-EU-132-1B")}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-44"},
+		{"exempt charge without a code beside a note with one", func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt, Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "VATEX-EU-132-1B"})}}
+			inv.Charges = []*bill.Charge{{Reason: "Dostava", Amount: num.MakeAmount(500, 2), Taxes: tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt}}}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyExempt, "VATEX-EU-132-1B")}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-44"},
+		{"exempt discount without a code beside a note with one", func(inv *bill.Invoice) {
+			inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(100, 2), Taxes: tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt}}}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyExempt, "VATEX-EU-132-1B")}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-44"},
+		{"O line without a code beside a note with one", func(inv *bill.Invoice) {
+			inv.Customer.TaxID = &tax.Identity{Country: "HR"}
+			inv.Customer.Endpoints = []*org.Endpoint{{URI: "iso6523-actorid-upis::9934:11111111119"}}
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyOutsideScope}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyOutsideScope, "VATEX-EU-O")}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-44"},
+		{"reverse charge line without a code beside a note with one", func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyReverseCharge}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyReverseCharge, "VATEX-EU-AE")}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-45"},
+		{"reverse charge discount without a code beside a note with one", func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyReverseCharge, Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "VATEX-EU-AE"})}}
+			inv.Discounts = []*bill.Discount{{Reason: "Popust", Amount: num.MakeAmount(100, 2), Taxes: tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyReverseCharge}}}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyReverseCharge, "VATEX-EU-AE")}
+		}, "GOBL-HR-ERACUN-BILL-INVOICE-45"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -383,6 +412,41 @@ func TestInvoiceRules(t *testing.T) {
 		inv.Tax = nil
 		assertFault(t, inv, "GOBL-HR-ERACUN-BILL-INVOICE-03")
 	})
+	t.Run("no tax beside an exempt line without a code", func(t *testing.T) {
+		inv := testInvoice()
+		inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt}}
+		require.NoError(t, inv.Calculate())
+		inv.Tax = nil
+		assertFault(t, inv, "GOBL-HR-ERACUN-BILL-INVOICE-44")
+	})
+}
+
+func exemptionNote(key cbc.Key, code cbc.Code) *tax.Note {
+	return &tax.Note{Category: tax.CategoryVAT, Key: key, Text: "Oslobođeno PDV-a", Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: code})}
+}
+
+// TestReverseChargeReasons checks that a reverse charge line passes with a
+// VATEX code beside a note with it, or without one beside a note without one.
+func TestReverseChargeReasons(t *testing.T) {
+	for name, code := range map[string]cbc.Code{"with a code": "VATEX-EU-AE", "without a code": ""} {
+		t.Run(name, func(t *testing.T) {
+			inv := testInvoice()
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyReverseCharge, Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: code})}}
+			inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyReverseCharge, code)}
+			require.NoError(t, inv.Calculate())
+			require.NoError(t, rules.Validate(inv))
+		})
+	}
+}
+
+// TestExemptionReasonFromNoteWithoutCode checks that a note without a VATEX
+// code gives the reason of an exempt line without one, beside a note with one.
+func TestExemptionReasonFromNoteWithoutCode(t *testing.T) {
+	inv := testInvoice()
+	inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt}}
+	inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyExempt, "VATEX-EU-132-1B"), {Category: tax.CategoryVAT, Key: tax.KeyExempt, Text: "Oslobođeno PDV-a"}}
+	require.NoError(t, inv.Calculate())
+	require.NoError(t, rules.Validate(inv))
 }
 
 func TestInvoiceKPDNotRequiredOnCreditNotes(t *testing.T) {
@@ -748,6 +812,116 @@ func TestStatusOtherResponses(t *testing.T) {
 	})
 }
 
+// TestStatusRejectionReasonKey checks that a rejection reason has the key
+// other, the only one the HR application response can carry next to its N,
+// U or O code.
+func TestStatusRejectionReasonKey(t *testing.T) {
+	t.Run("set when empty", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Reasons[0].Key = cbc.KeyEmpty
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, bill.ReasonKeyOther, st.Lines[0].Reasons[0].Key)
+		require.NoError(t, rules.Validate(st))
+	})
+	t.Run("another key refused", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Reasons[0].Key = bill.ReasonKeyPrices
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, bill.ReasonKeyPrices, st.Lines[0].Reasons[0].Key)
+		assertFault(t, st, "GOBL-HR-ERACUN-BILL-REASON-02")
+	})
+}
+
+// TestStatusResponseCode checks the response code kept on a status line: set
+// from the key when missing, kept when given, and refused when it contradicts
+// the key or isn't a code of the HR application response.
+func TestStatusResponseCode(t *testing.T) {
+	codes := []struct {
+		key  cbc.Key
+		code cbc.Code
+	}{
+		{bill.StatusLineAcknowledged, eracun.ResponseCodeAB},
+		{bill.StatusLineProcessing, eracun.ResponseCodeIP},
+		{bill.StatusLineQuerying, eracun.ResponseCodeUQ},
+		{bill.StatusLineRejected, eracun.ResponseCodeRE},
+		{bill.StatusLineAccepted, eracun.ResponseCodeAP},
+		{bill.StatusLinePaid, eracun.ResponseCodePD},
+	}
+	// response gives a status with the key, and the rejection's description
+	// and reason only on a rejection.
+	response := func(key cbc.Key) *bill.Status {
+		st := testStatus()
+		st.Lines[0].Key = key
+		if key != bill.StatusLineRejected {
+			st.Lines[0].Description = ""
+			st.Lines[0].Reasons = nil
+		}
+		return st
+	}
+	for _, tt := range codes {
+		t.Run("set from "+tt.key.String(), func(t *testing.T) {
+			st := response(tt.key)
+			require.NoError(t, st.Calculate())
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(eracun.ExtKeyResponseCode))
+			require.NoError(t, rules.Validate(st))
+		})
+	}
+
+	t.Run("conditional acceptance kept", func(t *testing.T) {
+		st := response(bill.StatusLineAccepted)
+		st.Lines[0].Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: eracun.ResponseCodeCA})
+		require.NoError(t, st.Calculate())
+		assert.Equal(t, eracun.ResponseCodeCA, st.Lines[0].Ext.Get(eracun.ExtKeyResponseCode))
+		require.NoError(t, rules.Validate(st))
+	})
+
+	for _, tt := range []struct {
+		key  cbc.Key
+		code cbc.Code
+	}{
+		{bill.StatusLineRejected, eracun.ResponseCodeAP},
+		{bill.StatusLineRejected, eracun.ResponseCodeCA},
+		{bill.StatusLineAccepted, eracun.ResponseCodeRE},
+		{bill.StatusLineAcknowledged, eracun.ResponseCodePD},
+	} {
+		t.Run(tt.key.String()+" with "+tt.code.String(), func(t *testing.T) {
+			st := response(tt.key)
+			st.Lines[0].Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: tt.code})
+			require.NoError(t, st.Calculate())
+			assert.Equal(t, tt.code, st.Lines[0].Ext.Get(eracun.ExtKeyResponseCode))
+			assertFault(t, st, "GOBL-HR-ERACUN-BILL-STATUS-20")
+		})
+	}
+
+	t.Run("unknown code", func(t *testing.T) {
+		st := testStatus()
+		st.Lines[0].Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: "XX"})
+		require.NoError(t, st.Calculate())
+		assertFault(t, st, "GOBL-HR-ERACUN-BILL-STATUS-19")
+		assert.False(t, rules.Validate(st).HasCode("GOBL-HR-ERACUN-BILL-STATUS-20"),
+			"an unknown code is refused as unknown, not as contradicting the key")
+	})
+}
+
+// TestStatusLineKeyFor checks the key each response code means, as the UBL
+// import reads it.
+func TestStatusLineKeyFor(t *testing.T) {
+	assert.Equal(t, bill.StatusLineAccepted, eracun.StatusLineKeyFor(eracun.ResponseCodeCA))
+	assert.Equal(t, bill.StatusLineAccepted, eracun.StatusLineKeyFor(eracun.ResponseCodeAP))
+	assert.Equal(t, bill.StatusLineRejected, eracun.StatusLineKeyFor(eracun.ResponseCodeRE))
+	assert.Empty(t, eracun.StatusLineKeyFor("XX"))
+}
+
+// TestResponseCodeOfLine checks the code a status line is sent with: its
+// extension, or its key's code on a line the addon didn't normalize.
+func TestResponseCodeOfLine(t *testing.T) {
+	line := &bill.StatusLine{Key: bill.StatusLineAccepted}
+	assert.Equal(t, eracun.ResponseCodeAP, eracun.ResponseCode(line))
+	line.Ext = tax.ExtensionsOf(cbc.CodeMap{eracun.ExtKeyResponseCode: eracun.ResponseCodeCA})
+	assert.Equal(t, eracun.ResponseCodeCA, eracun.ResponseCode(line))
+	assert.Empty(t, eracun.ResponseCode(&bill.StatusLine{Key: bill.StatusLineError}))
+}
+
 // nowInCroatia gives the current date and time in Croatia, as the issue time
 // normalizer sees it.
 func nowInCroatia() cal.DateTime {
@@ -1105,6 +1279,70 @@ func TestVATEXCodes(t *testing.T) {
 			require.NoError(t, rules.Validate(inv))
 		})
 	}
+}
+
+// TestTaxNote checks which VAT note applies to a VAT combo.
+func TestTaxNote(t *testing.T) {
+	note := func(cat, code cbc.Code) *tax.Note {
+		codes := cbc.CodeMap{}
+		if cat != cbc.CodeEmpty {
+			codes[untdid.ExtKeyTaxCategory] = cat
+		}
+		if code != cbc.CodeEmpty {
+			codes[cef.ExtKeyVATEX] = code
+		}
+		return &tax.Note{Category: tax.CategoryVAT, Text: "note " + string(cat+code), Ext: tax.ExtensionsOf(codes)}
+	}
+	combo := func(code cbc.Code) tax.Extensions { return note("E", code).Ext }
+	tests := []struct {
+		name  string
+		notes []*tax.Note
+		ext   tax.Extensions
+		want  string
+	}{
+		{"same category and code", []*tax.Note{note("E", "VATEX-EU-132-1B")}, combo("VATEX-EU-132-1B"), "note EVATEX-EU-132-1B"},
+		{"a note without a code covers any code", []*tax.Note{note("E", "")}, combo("VATEX-EU-132-1B"), "note E"},
+		{"a note without a code covers no code", []*tax.Note{note("E", "")}, combo(""), "note E"},
+		{"the note with the code wins", []*tax.Note{note("E", ""), note("E", "VATEX-EU-132-1B")}, combo("VATEX-EU-132-1B"), "note EVATEX-EU-132-1B"},
+		{"the note with the code wins, listed first", []*tax.Note{note("E", "VATEX-EU-132-1B"), note("E", "")}, combo("VATEX-EU-132-1B"), "note EVATEX-EU-132-1B"},
+		{"another code", []*tax.Note{note("E", "VATEX-EU-132-1I")}, combo("VATEX-EU-132-1B"), ""},
+		{"a code on the note only", []*tax.Note{note("E", "VATEX-EU-132-1B")}, combo(""), ""},
+		{"another category", []*tax.Note{note("O", "")}, combo(""), ""},
+		{"no category", []*tax.Note{note("", "")}, combo(""), ""},
+		{"no note", []*tax.Note{nil}, combo(""), ""},
+		{"another tax", []*tax.Note{{Category: "IGIC", Ext: combo("")}}, combo(""), ""},
+		{"the note with the code wins over one with another extension", []*tax.Note{
+			{Category: tax.CategoryVAT, Text: "note label", Ext: combo("").Set(eracun.ExtKeyTaxCategory, eracun.TaxLabelE)},
+			note("E", "VATEX-EU-132-1B"),
+		}, combo("VATEX-EU-132-1B").Set(eracun.ExtKeyTaxCategory, eracun.TaxLabelE), "note EVATEX-EU-132-1B"},
+		{"a combo and a note without a category", []*tax.Note{note("", "")}, note("", "").Ext, ""},
+		{"the first note without a code wins", []*tax.Note{note("E", ""), {Category: tax.CategoryVAT, Text: "note second", Ext: combo("")}}, combo(""), "note E"},
+		{"another extension on the note only", []*tax.Note{
+			{Category: tax.CategoryVAT, Text: "note label", Ext: combo("").Set(eracun.ExtKeyTaxCategory, eracun.TaxLabelE)},
+		}, combo(""), "note label"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			inv := &bill.Invoice{Tax: &bill.Tax{Notes: tt.notes}}
+			got := ""
+			if n := eracun.TaxNote(inv, tt.ext); n != nil {
+				got = n.Text
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+	assert.Nil(t, eracun.TaxNote(&bill.Invoice{}, combo("")))
+}
+
+// TestVATEXCodeUpperCase checks that the VATEX code of a VAT combo and of a
+// VAT note is in upper case, so that a note applies to the combos with its code.
+func TestVATEXCodeUpperCase(t *testing.T) {
+	inv := testInvoice()
+	inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyExempt, Ext: tax.ExtensionsOf(cbc.CodeMap{cef.ExtKeyVATEX: "vatex-eu-132-1b"})}}
+	inv.Tax.Notes = []*tax.Note{exemptionNote(tax.KeyExempt, "vatex-eu-132-1b")}
+	require.NoError(t, inv.Calculate())
+	assert.Equal(t, cbc.Code("VATEX-EU-132-1B"), inv.Lines[0].Taxes[0].Ext.Get(cef.ExtKeyVATEX))
+	assert.Equal(t, cbc.Code("VATEX-EU-132-1B"), inv.Tax.Notes[0].Ext.Get(cef.ExtKeyVATEX))
 }
 
 // TestTaxLabelName checks the Croatian name of an HR tax category.

@@ -34,6 +34,7 @@ func importHR(_ *goblubl.Format, doc goblubl.Document, env *gobl.Envelope) error
 		return err
 	}
 	importAmountsOutsideVAT(in, inv, lines)
+	importExemptionReasons(in, inv, lines)
 
 	data, err := FindHRFISK20Data(in)
 	if err != nil {

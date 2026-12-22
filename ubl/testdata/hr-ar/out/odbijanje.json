@@ -45,7 +45,10 @@
 						"hr-eracun-rejection-reason": "U"
 					}
 				}
-			]
+			],
+			"ext": {
+				"hr-eracun-response-code": "RE"
+			}
 		}
 	]
 }
