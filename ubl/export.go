@@ -43,6 +43,9 @@ func exportHR(_ *goblubl.Format, env *gobl.Envelope, doc goblubl.Document) error
 	exportPartyOIB(inv.Customer, out.AccountingCustomerParty.Party)
 	exportPaymentMeansText(inv, out)
 	removeOrderReferenceFiller(inv, out)
+	if err := prepareConsumptionTax(inv, out); err != nil {
+		return err
+	}
 	if err := exportLineTaxCategories(inv, out); err != nil {
 		return err
 	}
@@ -51,6 +54,7 @@ func exportHR(_ *goblubl.Format, env *gobl.Envelope, doc goblubl.Document) error
 	if err := exportAmountsOutsideVAT(inv, out); err != nil {
 		return err
 	}
+	appendConsumptionTaxCharges(inv, out)
 	if err := mergeTaxSubtotals(out); err != nil {
 		return err
 	}
@@ -475,8 +479,11 @@ func hrTotals(inv *bill.Invoice, vat *tax.CategoryTotal, outside []outsideVATAmo
 		outOfScope = outOfScope.Add(a.amount)
 	}
 	tt.TaxAmount = amount(taxAmount)
+	// The PP tax on the lines is outside inv.Totals.Total, where a PP charge
+	// is inside it.
+	total := inv.Totals.Total.Add(consumptionTaxFromLines(inv))
 	return tt, &HRLegalMonetaryTotal{
-		TaxExclusiveAmount:    amount(inv.Totals.Total.Subtract(outOfScope)),
+		TaxExclusiveAmount:    amount(total.Subtract(outOfScope)),
 		OutOfScopeOfVATAmount: amount(outOfScope),
 	}
 }

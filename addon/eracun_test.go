@@ -1241,3 +1241,100 @@ func TestTaxLabelName(t *testing.T) {
 	assert.Equal(t, "Povratna naknada", eracun.TaxLabelName(eracun.TaxLabelPOVNAK))
 	assert.Empty(t, eracun.TaxLabelName("XX"))
 }
+
+// ppCombo is the consumption tax (PP) at a percent, as a tax on a line.
+func ppCombo(p num.Percentage) *tax.Combo {
+	return &tax.Combo{Category: hr.TaxCategoryPP, Percent: &p}
+}
+
+// consumptionTaxInvoice is a bar's invoice with PP as a tax on its lines:
+// 10 draught beers at 3.20 with VAT and 3% PP, and 4 pizzas at 8.00 with VAT
+// alone.
+func consumptionTaxInvoice() *bill.Invoice {
+	inv := testInvoice()
+	inv.Lines = []*bill.Line{
+		{
+			Quantity: num.MakeAmount(10, 0),
+			Item: &org.Item{
+				Name:       "Točeno pivo 0,5 l",
+				Price:      num.NewAmount(320, 2),
+				Identities: []*org.Identity{{Label: eracun.IdentityLabelKPD, Code: "56.30.10"}},
+			},
+			Taxes: tax.Set{{Category: tax.CategoryVAT, Rate: tax.RateGeneral}, ppCombo(num.MakePercentage(3, 2))},
+		},
+		{
+			Quantity: num.MakeAmount(4, 0),
+			Item: &org.Item{
+				Name:       "Pizza Margherita",
+				Price:      num.NewAmount(800, 2),
+				Identities: []*org.Identity{{Label: eracun.IdentityLabelKPD, Code: "56.10.11"}},
+			},
+			Taxes: tax.Set{{Category: tax.CategoryVAT, Rate: tax.RateReduced}},
+		},
+	}
+	return inv
+}
+
+// TestConsumptionTaxCombo checks that PP may be a tax on the lines beside
+// their VAT, as well as a charge, and the rules that keep it to the lines.
+func TestConsumptionTaxCombo(t *testing.T) {
+	tests := []struct {
+		name  string
+		edit  func(inv *bill.Invoice)
+		fault rules.Code
+	}{
+		{name: "valid", edit: func(*bill.Invoice) {}},
+		{name: "charge form still valid", edit: func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes = tax.Set{{Category: tax.CategoryVAT, Rate: tax.RateGeneral}}
+			c := consumptionTaxCharge(num.MakePercentage(3, 2))
+			c.Base = num.NewAmount(3200, 2)
+			inv.Charges = []*bill.Charge{c}
+		}},
+		{name: "percent above 3%", edit: func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes[1] = ppCombo(num.MakePercentage(35, 3))
+		}, fault: "GOBL-HR-ERACUN-TAX-COMBO-03"},
+		{name: "negative percent", edit: func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes[1] = ppCombo(num.MakePercentage(-1, 2))
+		}, fault: "GOBL-HR-ERACUN-TAX-COMBO-03"},
+		{name: "PP without VAT", edit: func(inv *bill.Invoice) {
+			inv.Lines[0].Taxes = tax.Set{ppCombo(num.MakePercentage(3, 2))}
+		}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-46"},
+		{name: "PP on a discount", edit: func(inv *bill.Invoice) {
+			p := num.MakePercentage(10, 2)
+			inv.Discounts = []*bill.Discount{{
+				Reason:  "Popust",
+				Percent: &p,
+				Taxes:   tax.Set{{Category: tax.CategoryVAT, Rate: tax.RateGeneral}, ppCombo(num.MakePercentage(3, 2))},
+			}}
+		}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-47"},
+		{name: "PP on a charge", edit: func(inv *bill.Invoice) {
+			inv.Charges = []*bill.Charge{{
+				Reason: "Dostava",
+				Amount: num.MakeAmount(500, 2),
+				Taxes:  tax.Set{{Category: tax.CategoryVAT, Rate: tax.RateGeneral}, ppCombo(num.MakePercentage(3, 2))},
+			}}
+		}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-48"},
+		{name: "PP stated twice", edit: func(inv *bill.Invoice) {
+			c := consumptionTaxCharge(num.MakePercentage(3, 2))
+			c.Base = num.NewAmount(3200, 2)
+			inv.Charges = []*bill.Charge{c}
+		}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-49"},
+		{name: "O with PP combo", edit: func(inv *bill.Invoice) {
+			inv.Lines[1].Taxes = tax.Set{{Category: tax.CategoryVAT, Key: tax.KeyOutsideScope}}
+			inv.Tax.Notes = []*tax.Note{{Category: tax.CategoryVAT, Key: tax.KeyOutsideScope, Text: "Neoporezivo"}}
+		}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-32"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			inv := consumptionTaxInvoice()
+			tt.edit(inv)
+			require.NoError(t, inv.Calculate())
+			if tt.fault == "" {
+				require.NoError(t, rules.Validate(inv))
+				assert.Equal(t, "77.12", inv.Totals.Payable.String())
+				return
+			}
+			assertFault(t, inv, tt.fault)
+		})
+	}
+}

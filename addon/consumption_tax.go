@@ -3,13 +3,18 @@ package eracun
 import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/num"
+	"github.com/invopop/gobl/regimes/hr"
+	"github.com/invopop/gobl/tax"
 )
 
 // The consumption tax (porez na potrošnju, PP) on drinks served in catering
-// is a document level charge without taxes, with the HR tax category PP in
-// its extensions, the way the HR CIUS carries it (example 5.2) and a received
-// eRačun has it. The hr regime has no PP tax category: nothing in an eRačun
-// ties PP to the lines it was charged on.
+// takes one of two forms. It is the hr regime's tax category PP on the lines
+// that carry it, beside their VAT, the way a till charges it; or a document
+// level charge without taxes, with the HR tax category PP in its extensions,
+// the way the HR CIUS carries it (example 5.2). The UBL export writes both
+// as that charge, and a received eRačun gives the charge: nothing in an
+// eRačun ties PP to the lines it was charged on. An invoice states PP in one
+// form only.
 
 // maxConsumptionTaxPercent is the highest consumption tax rate a
 // municipality or city may set (Local Taxes Act).
@@ -49,4 +54,63 @@ func amountPositive(val any) bool {
 func invoiceIsNotCorrective(val any) bool {
 	inv, ok := val.(*bill.Invoice)
 	return ok && inv != nil && inv.Type != bill.InvoiceTypeCorrective
+}
+
+func taxComboIsConsumptionTax(val any) bool {
+	tc, ok := val.(*tax.Combo)
+	return ok && tc != nil && tc.Category == hr.TaxCategoryPP
+}
+
+// LineHasConsumptionTax says whether a line has the PP tax beside its VAT.
+func LineHasConsumptionTax(l *bill.Line) bool {
+	return l != nil && l.Taxes.Get(hr.TaxCategoryPP) != nil
+}
+
+func lineHasConsumptionTax(val any) bool {
+	l, ok := val.(*bill.Line)
+	return ok && LineHasConsumptionTax(l)
+}
+
+func taxesHaveVAT(val any) bool {
+	ts, _ := val.(tax.Set)
+	return ts.Get(tax.CategoryVAT) != nil
+}
+
+func taxesHaveNoConsumptionTax(val any) bool {
+	ts, _ := val.(tax.Set)
+	return ts.Get(hr.TaxCategoryPP) == nil
+}
+
+// invoiceHasConsumptionTax says whether a line of the invoice has the PP tax.
+func invoiceHasConsumptionTax(val any) bool {
+	inv, ok := val.(*bill.Invoice)
+	if !ok || inv == nil {
+		return false
+	}
+	for _, l := range inv.Lines {
+		if LineHasConsumptionTax(l) {
+			return true
+		}
+	}
+	return false
+}
+
+// invoiceHasNoPassThroughPP checks that no line or charge left out of the
+// VAT base has the HR tax category PP, the charge form of PP.
+func invoiceHasNoPassThroughPP(val any) bool {
+	inv, ok := val.(*bill.Invoice)
+	if !ok || inv == nil {
+		return true
+	}
+	for _, l := range inv.Lines {
+		if LineOutsideVAT(l) && l.Ext.Get(ExtKeyTaxCategory) == TaxLabelPP {
+			return false
+		}
+	}
+	for _, c := range inv.Charges {
+		if ChargeOutsideVAT(c) && c.Ext.Get(ExtKeyTaxCategory) == TaxLabelPP {
+			return false
+		}
+	}
+	return true
 }

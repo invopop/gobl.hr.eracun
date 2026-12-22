@@ -260,7 +260,7 @@ func billInvoiceRules() *rules.Set {
 		// writes a customer's tax ID code as its VAT identifier, so the
 		// customer gives its OIB another way.
 		rules.When(is.Func("has O taxes", invoiceHasOutsideScope),
-			rules.Assert("32", "invoice with O taxes must not have an amount left out of the VAT base (a line or charge without taxes, such as PP): the eRačun states it as an exempt amount, which EN 16931 doesn't allow beside O (BR-O-11)",
+			rules.Assert("32", "invoice with O taxes must not have an amount left out of the VAT base (a line or charge without taxes, such as PP) or a PP combo: the eRačun states it as an exempt amount, which EN 16931 doesn't allow beside O (BR-O-11)",
 				is.Func("states no exempt amounts", invoiceStatesNoExemptAmounts),
 			),
 			rules.Field("customer",
@@ -393,6 +393,44 @@ func billInvoiceRules() *rules.Set {
 						),
 					),
 				),
+			),
+		),
+		// PP as a tax goes on the lines that carry it, beside their VAT. The
+		// eRačun states it as a charge per rate on the amounts of those lines,
+		// so a document level discount or charge can't carry it, and an
+		// invoice states PP in one form only.
+		rules.Field("lines",
+			rules.Each(
+				rules.When(is.Func("has PP", lineHasConsumptionTax),
+					rules.Field("taxes",
+						rules.Assert("46", "line taxes with PP require a VAT combo too, the line's VAT category",
+							is.Func("has VAT", taxesHaveVAT),
+						),
+					),
+				),
+			),
+		),
+		rules.Field("discounts",
+			rules.Each(
+				rules.Field("taxes",
+					rules.Assert("47", "discount taxes must not include PP: the eRačun states PP on the amounts of the lines that carry it, so discount those lines instead",
+						is.Func("no PP", taxesHaveNoConsumptionTax),
+					),
+				),
+			),
+		),
+		rules.Field("charges",
+			rules.Each(
+				rules.Field("taxes",
+					rules.Assert("48", "charge taxes must not include PP: give PP as a tax on the lines that carry it, or as a charge without taxes with ext hr-eracun-tax-category PP",
+						is.Func("no PP", taxesHaveNoConsumptionTax),
+					),
+				),
+			),
+		),
+		rules.When(is.Func("lines have PP", invoiceHasConsumptionTax),
+			rules.Assert("49", "invoice with the PP tax on its lines must not also have a line or charge without taxes with the HR tax category PP: state PP once",
+				is.Func("PP stated once", invoiceHasNoPassThroughPP),
 			),
 		),
 		// A discount always has taxes (BR-32), so it can't be an amount left

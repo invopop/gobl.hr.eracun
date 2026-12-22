@@ -68,10 +68,11 @@ func chargeHasTaxes(val any) bool {
 }
 
 // invoiceHasAmountsOutsideVAT says whether the invoice has a line or a
-// document level charge left out of the VAT base.
+// document level charge left out of the VAT base, or the PP tax on a line,
+// which the eRačun states as such a charge.
 func invoiceHasAmountsOutsideVAT(inv *bill.Invoice) bool {
 	for _, l := range inv.Lines {
-		if LineOutsideVAT(l) {
+		if LineOutsideVAT(l) || LineHasConsumptionTax(l) {
 			return true
 		}
 	}

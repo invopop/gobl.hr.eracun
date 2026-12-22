@@ -109,12 +109,13 @@ func newAddon() *tax.AddonDef {
 				CIUS does, exempt in the core and outside the VAT base in the HR
 				breakdown.
 
-				The consumption tax is a charge without taxes with the HR tax
-				category PP, the way a received eRačun carries it, with a percent of
-				up to 3% and the drinks' amount as its base, more than zero except
-				on a corrective invoice, such as a storno. The hr regime has no PP
-				tax category: nothing in an eRačun ties PP to the lines it is
-				charged on.
+				The consumption tax, of up to 3%, is either the hr regime's PP tax
+				beside the VAT of the lines that carry it, or a charge without taxes
+				with the HR tax category PP and the drinks' amount as its base, more
+				than zero except on a corrective invoice, such as a storno; never
+				both. The UBL export writes both forms as that charge, and a
+				received eRačun gives the charge: nothing in an eRačun ties PP to
+				the lines it is charged on.
 
 				Statuses are application responses the buyer sends the supplier,
 				each with one line about one invoice. A rejection needs a
