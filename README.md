@@ -423,13 +423,16 @@ go test ./ubl/ -update
 ### Schematron
 
 Generated invoices and credit notes are validated with
-[phorm](https://github.com/phax/phorm) 2.2.11 or newer, the first release with
-the HR rules 1.0.4. Each rule set runs the UBL 2.1 schema, the CEN EN 16931
+[phorm](https://github.com/phax/phorm) and the HR rules 1.0.5. No phorm release
+has these rules yet, so phorm loads them from `ubl/testdata/phorm/`. Each rule set runs the UBL 2.1 schema, the CEN EN 16931
 schematron and the HR CIUS extension schematron. Run phorm locally, bound to
 the loopback interface only:
 
 ```sh
-docker run -d --rm --name phorm -p 127.0.0.1:8080:8080 phelger/phorm:2.2.11
+docker run -d --rm --name phorm -p 127.0.0.1:8080:8080 \
+  -v "$PWD/ubl/testdata/phorm:/phorm/repositories:ro" \
+  -e CATALINA_OPTS=-Dphorm.repositories.file=/phorm/repositories/repositories.xml \
+  phelger/phorm:3.1.1
 PHORM_URL=http://127.0.0.1:8080 go test ./ubl/ -validate
 ```
 
@@ -452,7 +455,7 @@ go test ./ubl/ -run TestApplicationResponse -xsd
 ```
 
 CI runs all three: the tests with coverage, the schematron against a phorm
-service container, and the schema check.
+container, and the schema check.
 
 ## Sources
 
