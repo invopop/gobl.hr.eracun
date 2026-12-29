@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repotoc xmlns="urn:com:helger:diver:repotoc:v1.0">
+  <groupId>hr.gov.porezna.eracun</groupId>
+  <artifactId>ubl-creditnote</artifactId>
+  <versioning>
+    <latest>1.0.5</latest>
+    <latestRelease>1.0.5</latestRelease>
+    <versions><version published="2026-12-22T00:00:00Z">1.0.5</version></versions>
+  </versioning>
+</repotoc>

@@ -38,8 +38,8 @@ var FormatHRCIUS = goblubl.Format{
 	Match:           matchHR,
 	Addons:          []cbc.Key{eracun.V1},
 	VESIDs: goblubl.VESIDMapping{
-		Invoice:    "hr.gov.porezna.eracun:ubl-invoice:1.0.4",
-		CreditNote: "hr.gov.porezna.eracun:ubl-creditnote:1.0.4",
+		Invoice:    "hr.gov.porezna.eracun:ubl-invoice:1.0.5",
+		CreditNote: "hr.gov.porezna.eracun:ubl-creditnote:1.0.5",
 	},
 	Specifications: []goblubl.Specification{SpecificationApplicationResponse},
 	ExportFuncs:    []goblubl.ExportFunc{exportHR, exportApplicationResponse},

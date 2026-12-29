@@ -12,12 +12,10 @@ import (
 
 // Schematron validation runs against phorm (https://github.com/phax/phorm), the
 // standalone validation service that replaced the archived invopop/phive gRPC
-// wrapper. The HR rules 1.0.4 need phorm 2.2.11 or newer. Run one locally,
-// bound to the loopback interface only, with:
+// wrapper. No phorm release has the HR rules 1.0.5 yet, so phorm loads them from
+// testdata/phorm: the README has the docker command to run one locally.
 //
-//	docker run -d --rm --name phorm -p 127.0.0.1:8080:8080 phelger/phorm:2.2.11
-//
-// then run the suite with -validate. Point PHORM_URL / PHORM_TOKEN elsewhere to
+// Then run the suite with -validate. Point PHORM_URL / PHORM_TOKEN elsewhere to
 // use a shared instance; the defaults match a stock local container.
 const (
 	defaultPhormURL = "http://localhost:8080"

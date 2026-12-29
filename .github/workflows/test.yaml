@@ -13,18 +13,20 @@ jobs:
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-    services:
-      # Schematron validation service. The image bundles every rule set, so it
-      # is large and slow to boot - hence the readiness loop below. 2.2.11 is
-      # the first release with the HR rules 1.0.4.
-      phorm:
-        image: phelger/phorm:2.2.11
-        ports:
-          - 8080:8080
-
     steps:
       - name: Check out code
         uses: actions/checkout@v4
+
+      # Schematron validation service. The image bundles every rule set, so it
+      # is large and slow to boot - hence the readiness loop below. It is a step
+      # and not a service container because it mounts the HR rules 1.0.5 from
+      # the checkout, until a phorm release has them.
+      - name: Start phorm
+        run: |
+          docker run -d --name phorm -p 127.0.0.1:8080:8080 \
+            -v "$PWD/ubl/testdata/phorm:/phorm/repositories:ro" \
+            -e CATALINA_OPTS=-Dphorm.repositories.file=/phorm/repositories/repositories.xml \
+            phelger/phorm:3.1.1
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -42,9 +44,10 @@ jobs:
       - name: Wait for phorm
         run: |
           for i in $(seq 1 120); do
-            curl -sf http://localhost:8080/ >/dev/null && exit 0
+            curl -sf http://localhost:8080/ready >/dev/null && exit 0
             sleep 2
           done
+          docker logs --tail 100 phorm
           echo "phorm did not become ready" >&2
           exit 1
 

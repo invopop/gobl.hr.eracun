@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<repositories xmlns="urn:fdc:com:helger:diver:repoconfig:v1.0">
+  <repository id="hr-eracun" type="localfs" toptoc="diver-xml">
+    <property name="basedir">hr-eracun</property>
+  </repository>
+</repositories>
