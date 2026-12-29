@@ -15,6 +15,7 @@ import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/cal"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/convert"
 	"github.com/invopop/gobl/org"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
@@ -74,6 +75,61 @@ func TestApplicationResponse(t *testing.T) {
 			assert.Equal(t, string(expected), string(xmlData), "Output should match the expected XML. Update with --update flag.")
 		})
 	}
+}
+
+// TestDetectApplicationResponse checks that GOBL's convert register, which
+// silo imports with, takes an application response for this format by its
+// CustomizationID alone: the example of the specification has a line break in
+// it, and a sender may give another ProfileID.
+func TestDetectApplicationResponse(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "hr-ar", "odbijanje.xml"))
+	require.NoError(t, err)
+	x := string(data)
+	const (
+		id      = "urn:mfin.gov.hr:AplikacijskiOdgovor-2025:1.0"
+		profile = "<cbc:ProfileID>" + id + "</cbc:ProfileID>"
+	)
+	require.Contains(t, x, id+"\n\t</cbc:CustomizationID>")
+	require.Contains(t, x, profile)
+	oneLine := strings.Replace(x, id+"\n\t</cbc:CustomizationID>", id+"</cbc:CustomizationID>", 1)
+
+	for name, doc := range map[string]string{
+		"on one line":                       oneLine,
+		"line break in the CustomizationID": x,
+		"another ProfileID":                 strings.Replace(oneLine, profile, "<cbc:ProfileID>P1</cbc:ProfileID>", 1),
+		"no ProfileID":                      strings.Replace(oneLine, profile, "", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, err := convert.Import([]byte(doc), convert.WithFormats(hrubl.KeyHRCIUS))
+			require.NoError(t, err)
+			assert.Equal(t, hrubl.KeyHRCIUS, res.Format.Key)
+			st, ok := res.Envelope.Extract().(*bill.Status)
+			require.True(t, ok, "document is not a status")
+			assert.Contains(t, st.GetAddons(), eracun.V1)
+			assert.Equal(t, bill.StatusLineRejected, st.Lines[0].Key)
+			assert.False(t, st.Lines[0].Reasons[0].Ext.IsZero(), "the HR rejection reason is kept")
+			require.NoError(t, res.Envelope.Validate())
+		})
+	}
+
+	t.Run("an invoice with a line break in the CustomizationID", func(t *testing.T) {
+		data, err := os.ReadFile(filepath.Join("testdata", "convert", "invoice.xml"))
+		require.NoError(t, err)
+		require.Contains(t, string(data), hrubl.CustomizationID+"<")
+		doc := strings.Replace(string(data), hrubl.CustomizationID+"<", hrubl.CustomizationID+"\n\t<", 1)
+		res, err := convert.Import([]byte(doc), convert.WithFormats(hrubl.KeyHRCIUS))
+		require.NoError(t, err)
+		inv, ok := res.Envelope.Extract().(*bill.Invoice)
+		require.True(t, ok, "document is not an invoice")
+		assert.Contains(t, inv.GetAddons(), eracun.V1)
+	})
+
+	t.Run("not another ApplicationResponse", func(t *testing.T) {
+		const peppol = "urn:fdc:peppol.eu:poacc:trns:invoice_response:3"
+		_, err := convert.Import([]byte(strings.Replace(oneLine, id+"</cbc:CustomizationID>", peppol+"</cbc:CustomizationID>", 1)),
+			convert.WithFormats(hrubl.KeyHRCIUS))
+		assert.Error(t, err)
+	})
 }
 
 // TestApplicationResponseCodes takes each response code of the Peppol invoice

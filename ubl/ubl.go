@@ -7,6 +7,8 @@
 package ubl
 
 import (
+	"strings"
+
 	eracun "github.com/invopop/gobl.hr.eracun/addon"
 	goblubl "github.com/invopop/gobl.ubl"
 	"github.com/invopop/gobl/bill"
@@ -33,6 +35,7 @@ var FormatHRCIUS = goblubl.Format{
 	Import:          []schema.ID{schema.Lookup(bill.Invoice{}), schema.Lookup(bill.Status{})},
 	Export:          []schema.ID{schema.Lookup(bill.Invoice{}), schema.Lookup(bill.Status{})},
 	CustomizationID: CustomizationID,
+	Match:           matchHR,
 	Addons:          []cbc.Key{eracun.V1},
 	VESIDs: goblubl.VESIDMapping{
 		Invoice:    "hr.gov.porezna.eracun:ubl-invoice:1.0.4",
@@ -41,6 +44,18 @@ var FormatHRCIUS = goblubl.Format{
 	Specifications: []goblubl.Specification{SpecificationApplicationResponse},
 	ExportFuncs:    []goblubl.ExportFunc{exportHR, exportApplicationResponse},
 	ImportFuncs:    []goblubl.ImportFunc{importHR, importApplicationResponse},
+}
+
+// matchHR claims the documents that have one of the format's two
+// CustomizationIDs, whatever their ProfileID: an application response may
+// come with another one than the specification's. Space around the ID, as in
+// the specification's own example, is ignored.
+func matchHR(customizationID, _ string) bool {
+	switch strings.TrimSpace(customizationID) {
+	case CustomizationID, IDApplicationResponse:
+		return true
+	}
+	return false
 }
 
 func init() {
