@@ -3,7 +3,7 @@ module github.com/invopop/gobl.hr.eracun
 go 1.25.0
 
 require (
-	github.com/invopop/gobl v0.513.0
+	github.com/invopop/gobl v0.513.1-0.20261221133744-13fb026f3150
 	github.com/invopop/gobl.ubl v0.107.0
 	github.com/invopop/phorm v0.1.5
 	github.com/stretchr/testify v1.11.1

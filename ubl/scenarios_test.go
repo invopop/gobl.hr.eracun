@@ -106,7 +106,7 @@ var scenarios = []scenario{
 		inv.Tax.Rounding = tax.RoundingRulePrecise
 	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-24", rule: "BR-CO-14"},
 	{name: "prices include VAT", edit: func(inv *bill.Invoice) {
-		inv.Tax.PricesInclude = tax.CategoryVAT
+		inv.Tax.PricesInclude = tax.CategoryCodes{tax.CategoryVAT}
 	}},
 	{name: "zero rated", edit: func(inv *bill.Invoice) {
 		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyZero, "")}
@@ -313,7 +313,7 @@ var scenarios = []scenario{
 		*inv = *catering()
 	}, check: checks(chargeLabel(1, "HR:PP"), chargeReason(1, "Porez na potrošnju"))},
 	{name: "PP charge with prices that include VAT", edit: func(inv *bill.Invoice) {
-		inv.Tax.PricesInclude = tax.CategoryVAT
+		inv.Tax.PricesInclude = tax.CategoryCodes{tax.CategoryVAT}
 		inv.Charges = []*bill.Charge{ppCharge("3%", 8000)}
 	}},
 	{name: "PP charge beside a line with a discount", edit: func(inv *bill.Invoice) {
@@ -345,6 +345,40 @@ var scenarios = []scenario{
 		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
 		inv.Lines = append(inv.Lines, lineOutsideVAT("Povratna naknada", 7, eracun.TaxLabelPOVNAK))
 	}, check: exemptRow("3.07", "VATEX-EU-79-C", "")},
+	// PP as a tax on the lines exports as the PP charges above.
+	{name: "PP on the lines", edit: func(inv *bill.Invoice) {
+		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, ppCombo("3%"))
+	}, check: exemptRow("3.00", "VATEX-EU-79-C", "#HR:PP#Porez na potrošnju")},
+	{name: "PP on the lines at two rates", edit: func(inv *bill.Invoice) {
+		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, ppCombo("3%"))
+		wine := line("Vino", 1250, vat(tax.KeyStandard, tax.RateGeneral))
+		wine.Taxes = append(wine.Taxes, ppCombo("2%"))
+		inv.Lines = append(inv.Lines, wine)
+	}, check: exemptRow("3.25", "VATEX-EU-79-C", "#HR:PP#Porez na potrošnju")},
+	{name: "PP on the lines of a seller not registered for VAT", edit: func(inv *bill.Invoice) {
+		inv.Supplier = supplierOutsideVAT()
+		inv.Lines[0].Taxes = tax.Set{vat(tax.KeyExempt, ""), ppCombo("3%")}
+		addNote(inv, tax.KeyExempt, "Nije u sustavu PDV čl. 90. st. 1. Zakona o PDV-u")
+	}, check: exemptRow("103.00", "", "Nije u sustavu PDV čl. 90. st. 1. Zakona o PDV-u")},
+	{name: "PP on the lines beside a deposit line", edit: func(inv *bill.Invoice) {
+		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, ppCombo("3%"))
+		inv.Lines = append(inv.Lines, lineOutsideVAT("Povratna naknada", 7, eracun.TaxLabelPOVNAK))
+	}, check: exemptRow("3.07", "VATEX-EU-79-C", "")},
+	{name: "PP on the lines in US dollars", edit: func(inv *bill.Invoice) {
+		inv.Currency = "USD"
+		inv.ExchangeRates = []*currency.ExchangeRate{{From: "USD", To: "EUR", Amount: num.MakeAmount(9, 1)}}
+		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, ppCombo("3%"))
+	}},
+	{name: "PP on the lines on a credit note", edit: func(inv *bill.Invoice) {
+		inv.Type = bill.InvoiceTypeCreditNote
+		inv.Tax.Ext = inv.Tax.Ext.Set(eracun.ExtKeyProcess, "P10")
+		inv.Preceding = []*org.DocumentRef{{Code: "1-P1-1", IssueDate: cal.NewDate(2026, 2, 1)}}
+		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, ppCombo("3%"))
+	}},
+	{name: "PP on the lines and as a charge", edit: func(inv *bill.Invoice) {
+		inv.Lines[0].Taxes = append(inv.Lines[0].Taxes, ppCombo("3%"))
+		inv.Charges = []*bill.Charge{ppCharge("3%", 10000)}
+	}, fault: "GOBL-HR-ERACUN-BILL-INVOICE-49"},
 	{name: "PP charge in US dollars", edit: func(inv *bill.Invoice) {
 		inv.Currency = "USD"
 		inv.ExchangeRates = []*currency.ExchangeRate{{From: "USD", To: "EUR", Amount: num.MakeAmount(9, 1)}}

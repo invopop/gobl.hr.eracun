@@ -45,7 +45,8 @@ type outsideVATAmount struct {
 }
 
 // amountsOutsideVAT adds up the lines and document level charges left out of
-// the VAT base by HR tax category, in the order the invoice first has them.
+// the VAT base by HR tax category, in the order the invoice first has them,
+// and then the PP tax on the lines, which the export writes as charges.
 func amountsOutsideVAT(inv *bill.Invoice) []outsideVATAmount {
 	var out []outsideVATAmount
 	add := func(label cbc.Code, amount num.Amount) {
@@ -65,6 +66,10 @@ func amountsOutsideVAT(inv *bill.Invoice) []outsideVATAmount {
 		if eracun.ChargeOutsideVAT(c) {
 			add(c.Ext.Get(eracun.ExtKeyTaxCategory), c.Amount)
 		}
+	}
+	// The PP tax on the lines, which the export writes as PP charges.
+	for _, r := range consumptionTaxRates(inv) {
+		add(eracun.TaxLabelPP, r.Amount)
 	}
 	return out
 }
@@ -137,6 +142,7 @@ func exportAmountsOutsideVAT(inv *bill.Invoice, out *goblubl.Invoice) error {
 	if len(amounts) == 0 {
 		return nil
 	}
+	sum = sum.Add(consumptionTaxFromLines(inv))
 	// gobl.ubl writes the tax total of an invoice with no taxes too.
 	ccy := inv.Currency.String()
 	st := goblubl.TaxSubtotal{
